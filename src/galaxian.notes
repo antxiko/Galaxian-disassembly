@@ -1,0 +1,2068 @@
+D 0x4000 0x4010 cabecera  Cabecera del cartucho: AB e INIT 0x4010
+B 0x4010 ===== ARRANQUE =====
+L 0x4010 arranque  INIT: pone el VDP y los graficos, el sonido, deja la interrupcion en H.KEYI, limpia la RAM y pone el primer estado
+C 0x4010 pila provisional en 0xFFFF hacia abajo (sp = 0)
+C 0x4013 sin interrupciones mientras se monta todo
+C 0x4014 VDP: registros, fuente, logotipo, colores y sprites
+C 0x4017 sonido: el PSG callado
+C 0x401A H.KEYI = jp 0x4044: la interrupcion del VDP entra en el bucle del cuadro
+C 0x4025 0xE000-0xEFFF a cero: toda la RAM del juego
+C 0x4032 el primer estado: 0x40EE (el titulo)
+L 0x4038 espera_cuadro  Abre las interrupciones, enciende la pantalla con la interrupcion (R1 = 0xE2) y se queda esperando: la interrupcion no vuelve
+C 0x4039 R1 = 0xE2: 16K, pantalla, interrupcion, sprites de 16x16
+C 0x403F el sonido del cuadro (tambien aqui: en la pausa es lo unico que sigue)
+C 0x4042 aqui se queda el Z80 hasta la interrupcion
+B 0x4044 ===== EL CUADRO (interrupcion) =====
+L 0x4044 cuadro  La interrupcion del VDP: no vuelve. Lee la pausa, monta la tabla de sprites de los objetos, la sube, pinta una fila de la formacion, hace brillar las estrellas y salta al estado de 0xE000
+C 0x4044 pila nueva: lo que hubiera en la vieja se tira
+C 0x4047 RDVDP: leer el estado baja la peticion de interrupcion
+C 0x404A R1 = 0xC2: sin interrupcion mientras se trabaja
+C 0x4050 el contador de cuadros (0xE003): los estados lo usan de reloj
+C 0x4054 la tecla de pausa
+C 0x4057 en pausa (0xE09C) no se hace nada mas: vuelta a esperar
+B 0x405D Los sprites: un objeto en vuelo (estado 6 o mas) da su entrada de la tabla de sprites
+C 0x405D 0x3A objetos de 0x20 bytes desde 0xE200: la nave, el misil, 48 enemigos y 8 balas
+C 0x4063 0x3A objetos
+C 0x4065 el estado: por debajo de 6 (vacio, en formacion) no lleva sprite
+C 0x406B +5: la y
+C 0x4072 +9: la x
+C 0x4079 +0x0B: el dibujo
+C 0x407E +0x0C: el color
+C 0x4082 vuelta al principio del bloque...
+C 0x4087 ...y al siguiente
+C 0x408E 0xD0 cierra la tabla: los que no se han apuntado no salen
+C 0x4091 LDIRVM: 128 bytes a la tabla de sprites (0x3C00)
+C 0x409D una de las seis filas de la formacion, cada cuadro la siguiente
+C 0x40A0 los colores de las estrellas
+C 0x40A3 el estado: una direccion en 0xE000
+L 0x40A7 ceder  Cierra el cuadro: guarda en 0xE000 la vuelta del `call 0x40A7`, mueve la nave, el misil y los objetos, y vuelve a esperar. El estado sigue en el cuadro siguiente justo detras del call
+C 0x40A7 la vuelta del call...
+C 0x40A8 ...es el estado del cuadro que viene
+C 0x40AB la nave del jugador
+C 0x40AE el misil
+C 0x40B1 los 48 enemigos y las 8 balas
+L 0x40B7 lee_pausa  La pausa: la tecla STOP (fila 7, bit 4) para el juego o lo sigue, al apretarla
+C 0x40B7 SNSMAT fila 7
+C 0x40BC el bit 4 de la fila (STOP) va al bit 3
+C 0x40C0 0xE09D guarda las ultimas lecturas corridas un bit: 0x0C = suelta, suelta, apretada (el flanco)
+C 0x40C9 solo al apretarla
+C 0x40CC en juego (0xE048) -> a pausa
+C 0x40D3 0xE048 = 0: nada se mueve ni suena
+C 0x40D8 0xE09C = 1: la pausa
+C 0x40DB R9 = 0, el volumen del canal B; vuelve por el RET de WRTPSG
+C 0x40E0 en pausa -> sigue el juego
+L 0x40EE titulo  El primer estado: la pantalla borrada, el record a 5000 y al titulo
+C 0x40EE la pantalla, borrada
+C 0x40F1 el record (0xE06A-0xE06C), en BCD...
+C 0x40F8 ...0x05 en el byte del medio: 5000 puntos (el ultimo 0 no se guarda)
+L 0x4155 fin_partida  GAME OVER en el centro, unos 2 segundos, y al titulo
+C 0x4155 "GAME OVER" (0x4100), fila 13
+C 0x4161 el reloj de cuadros a 0x6A: cuenta hasta 0, 150 cuadros
+C 0x4166 un cuadro...
+L 0x416F pantalla_titulo  El titulo: HI-SCORE, SCORE, el logotipo de 4 filas, PUSH SPACE KEY, namcot y el copyright; espera el disparo
+C 0x416F sin juego: ni sonido ni formacion
+C 0x4176 "HI-SCORE" arriba...
+C 0x4182 ..."SCORE" a la izquierda
+C 0x418E el record en cifras...
+C 0x41A0 ...y los puntos
+C 0x41B2 el logotipo: los caracteres 0x80-0xFF seguidos (los monta 0x472B ampliando letras de la fuente)...
+C 0x41BC ...en 4 filas de 32 desde la fila 5
+C 0x41C8 "PUSH SPACE KEY"
+C 0x41D4 "namcot": 8 caracteres propios 0x28-0x2F
+C 0x41E0 el copyright...
+C 0x41EC ...y la linea de debajo
+C 0x41F8 un cuadro...
+C 0x41FB ...y el mando: cualquier boton (bits 4-7 a 0) empieza
+B 0x4204 ===== LA PARTIDA =====
+C 0x4204 0xE070: la vida extra ya dada (no)
+C 0x4208 0xE04A: jefes escapados de la oleada (ninguno)
+C 0x420B los puntos a cero
+C 0x4214 0xE063: oleada acabada (no)
+C 0x4217 las 6 filas de la formacion vacias
+C 0x421A el marcador de la derecha
+C 0x421D la formacion entera
+C 0x4220 3 naves
+C 0x4225 las naves de reserva en el marcador
+C 0x4228 0xE04B: la oleada 1
+C 0x422D 0xE08F = 1: nadie fuera, sin el silbido del picado
+C 0x4230 0xE048: el juego en marcha
+C 0x4233 0xE07B: la melodia de empezar
+C 0x4236 las banderas de oleada
+C 0x4239 el reloj a 0: se espera hasta 200 cuadros (la melodia)
+C 0x424A 0xE200 = 2: la nave a punto de salir
+C 0x424F una nave menos en la reserva
+L 0x4254 oleada_nueva  Oleada acabada: cuatro cuadros, la formacion otra vez, una bandera mas (hasta 99) y a jugar
+C 0x4263 la formacion nueva (con los jefes que escaparon)
+C 0x4266 la oleada siguiente, como mucho la 99 (0x63)
+L 0x4276 a_jugar  Una nave sale: los datos de la oleada, se espera a que este en marcha (estado 6) y empieza el bucle de cada cuadro
+C 0x4276 los contadores y el ritmo de los ataques de la oleada
+C 0x427C la nave en marcha (6)
+L 0x4283 bucle_juego  Cada cuadro de la partida: los ritmos, los ataques, el "SCORE" que parpadea, y mira si se acaba la oleada, si hay ataque con escolta o si muere la nave
+C 0x4286 los ritmos de los ataques
+C 0x4289 quien sale al ataque
+C 0x428C "SCORE" encendido o, 16 cuadros de cada 32, cinco blancos (0x5C13)
+C 0x42A2 0xE063: no queda ninguno -> oleada nueva
+C 0x42A9 0xE049: toca salida de un jefe con escolta
+C 0x42B0 la nave sigue viva (6)
+C 0x42B5 a por el siguiente cuadro
+C 0x42B8 la nave ha caido: el marcador...
+C 0x42BB ...y se espera a que acabe su explosion (estado 0)
+C 0x42C4 se espera a que todos los enemigos esten en la formacion: ninguno con estado 4 o mas
+C 0x42D7 una nave menos; sin naves, GAME OVER
+C 0x42DE quedan naves: la reserva del marcador, una menos...
+C 0x42E3 ...y sale la siguiente
+D 0x42EB 0x42F3 escoltas_jefe  Para cada uno de los 4 huecos de jefe, donde esta su lista de escoltas (0x42F3...)
+F 0x42EB w4
+D 0x42F3 0x4303 escoltas  Las listas de escoltas: 3 bloques rojos para cada jefe; las de los jefes 1-3 se solapan (comparten bloques)
+F 0x42F3 w4
+L 0x4303 salida_con_escolta  Un jefe en formacion (estado 2) sale; con el, los dos primeros rojos que sigan en la formacion de su lista. Sin escolta sale solo (estado 4), con escolta todos en estado 0x10
+C 0x4303 la bandera, gastada
+C 0x4307 los 4 huecos de jefe
+C 0x430F en formacion (2)
+C 0x431F IX = el jefe
+C 0x4322 su lista de escoltas
+C 0x4327 3 posibles escoltas
+C 0x432D el estado del escolta
+C 0x4335 ninguno en la formacion: el jefe sale solo (4)...
+C 0x4339 ...y sus dos escoltas apuntan a 0x4523, un byte 0x0C: "sin escolta"
+C 0x4349 el primer escolta: +0x17/+0x18 del jefe
+C 0x434F busca el segundo
+C 0x4351 no hay segundo: 0x4523
+C 0x435A jefe y escolta(s): estado 0x10
+C 0x4368 el segundo escolta: +0x19/+0x1A
+L 0x4373 vacia_filas  Las 6 filas de la formacion en blanco: 3 x 256 bytes de 0x4A9A (blancos) desde la fila 0 de la pantalla
+L 0x4398 borra_pantalla  La tabla de nombres (0x3800) llena de 0x24, el blanco
+C 0x4398 SETWRT 0x3800
+C 0x439E 0x24 x 768: FILVRM sin direccion (la deja SETWRT)
+L 0x43A6 monta_formacion  Los 48 enemigos en su sitio, estado 2, con los 6 bytes de cada uno de 0x4403. Quitan un jefe o dos segun los que escaparon en la oleada anterior (0xE04A)
+C 0x43A6 48 bloques desde 0xE240
+C 0x43AE estado 2: en la formacion
+C 0x43B0 +1: la x en la formacion
+C 0x43B4 +2: la y en la formacion, en puntos
+C 0x43B8 +0x0B: el dibujo del sprite cuando vuela (0x00 el jefe, 0x80 los demas)
+C 0x43BF +0x0C: el color
+C 0x43C7 +0x10: hacia donde gira al salir (-1 la mitad izquierda, +1 la derecha)
+C 0x43CB +0x11: la fuerza de la curva del picado
+C 0x43D7 C = 48 vivos
+C 0x43D9 dos o mas escaparon: los cuatro jefes
+C 0x43E0 menos de dos: sin el jefe 3 (0xE280)
+C 0x43E5 ninguno: tampoco el jefe 2 (0xE260)
+C 0x43F0 0xE04A otra vez a 0
+C 0x43F4 0xE045: la fila que se pinta; 0xE046: tocado el borde
+C 0x43FA 0xE047 = +1: la formacion va a la derecha
+C 0x43FE 0xE067: los vivos
+D 0x4403 0x4523 formacion  Los 48 enemigos, 6 bytes cada uno: x, y, dibujo (0x00 el jefe, 0x80 los demas), color (10 jefe, 6 rojo, 13 morado, 12 verde), giro de salida (-1/+1) y fuerza de la curva (7, 7, 10 y 6-7). 4 jefes, 6 rojos, 8 morados y 30 verdes
+F 0x4403 6
+D 0x4523 0x4524 sin_escolta  0x0C: el "escolta" de un jefe que vuela solo. Con estado 0x0C, al cazar al jefe resta un escalon de puntos (0x5877)
+L 0x4524 datos_oleada  Pone los ritmos de la oleada: los contadores de 0x4582, cuantos atacan a la vez (1 o 2 desde la oleada 5), el retraso de la primera salida y el orden de salida (0x459A)
+C 0x4524 0xE04C: 60 cuadros, un segundo
+C 0x4529 los 8 contadores de 0x4582 a 0xE04D
+C 0x4534 sin banderas: con escolta, salida, acabada, escapados
+C 0x4541 0xE05F: 9 segundos entre salidas de jefe (bajara hasta 4)
+C 0x4546 la oleada 1...
+C 0x454A ...las demas: la primera salida de jefe a los 9 segundos, y un atacante mas cada 10...
+C 0x4552 ...la 1: 29 y 20, y 2 balas por picado en vez de 3
+C 0x4557 0xE05E: los segundos hasta la salida del jefe
+C 0x455A 0xE069: las balas de cada picado
+C 0x455E 0xE060: 7 salidas hasta acortar 0xE05F
+C 0x4565 desde la oleada 5 salen hasta 2 a la vez
+C 0x456E 0xE062: cuantos pueden atacar a la vez
+C 0x4572 0xE061: los segundos hasta permitir un atacante mas
+C 0x4576 0xE064: el siguiente de la lista de salida (0x459A)
+C 0x457C 0xE066: 48 en la lista
+D 0x4582 0x4592 contadores_oleada  Los valores de partida de 0xE04D-0xE05C: 8 parejas [cuenta][bandera]
+F 0x4582 2
+D 0x4592 0x459A recargas  La recarga, en segundos, de cada contador de 0xE04D; en la oleada N trabajan N+1 (los 8 desde la 7)
+D 0x459A 0x45FA orden_salida  El orden en que salen al ataque los enemigos: 48 punteros a sus bloques (verdes y morados mezclados, luego rojos y jefes)
+F 0x459A w8
+D 0x4100 0x4109 texto_game_over  "GAME OVER" en la fuente del juego (0x00-0x09 cifras, 0x0A-0x23 letras, 0x24 blanco)
+D 0x4109 0x4117 texto_push_space  "PUSH SPACE KEY"
+D 0x4117 0x411A texto_hi  "HI-"
+D 0x411A 0x411F texto_score  "SCORE", la de HI-SCORE
+D 0x411F 0x4124 texto_score_2  "SCORE", la de los puntos (parpadea en la partida)
+D 0x4124 0x412C texto_namcot  "namcot": los 8 caracteres de su letra (0x28-0x2F)
+D 0x412C 0x4142 texto_copyright  "(c) 1979 1984 NAMCO LTD."
+D 0x4142 0x4155 texto_derechos  "ALL RIGHTS RESERVED"
+B 0x45FA ===== LOS RITMOS DE LA OLEADA =====
+L 0x45FA ritmos  Una vez por segundo: cuentan los contadores de ataque, la cuenta atras de la salida del jefe y la del atacante de mas
+C 0x45FA 0xE04C: 60 cuadros...
+C 0x4602 ...y otra vez 60
+C 0x4607 los 8 contadores [cuenta][bandera] de 0xE04D
+C 0x460A con tantos atacantes permitidos como vivos (o mas)...
+C 0x4614 ...el primero salta ya (cuenta 1)
+C 0x4618 sus recargas
+C 0x461B la oleada, hasta 7: trabajan oleada + 1 contadores
+C 0x4626 uno a cero...
+C 0x4629 ...se recarga y sube su bandera
+C 0x4633 0xE05E: los segundos hasta la salida del jefe
+C 0x4639 quedan jefes? (los 4 primeros bloques)
+C 0x4649 0xE05D = 150 cuadros: la salida se prepara (0x467E)
+C 0x464E 0xE05E = 0xE05F, la espera siguiente...
+C 0x4655 ...y cada 9 salidas (0xE060)...
+C 0x465D ...la espera baja un segundo, hasta 4
+C 0x4662 0xE061: cada 20 segundos...
+C 0x4667 ...(los 20 otra vez)
+C 0x466A ...un atacante mas a la vez: hasta 4, 5 desde la oleada 5, 6 desde la 7
+L 0x467E ataques  Lanza los ataques: la salida del jefe a falta de 80 cuadros, y un enemigo por cada bandera de contador que este alta
+C 0x467E 0xE05D: la cuenta de la salida del jefe
+C 0x4688 a 80 cuadros del final: 0xE049, que la haga el bucle (0x4303)
+C 0x4691 las banderas de los contadores que trabajan
+C 0x46A8 una alta: se gasta
+C 0x46AA mientras se prepara la salida del jefe, nadie mas sale
+C 0x46AF 0xE064: por donde va la lista de salida; 0xE066: cuantos quedan
+C 0x46B8 C = cuantos pueden estar fuera a la vez
+C 0x46BC el bloque del siguiente
+C 0x46C0 su estado
+C 0x46C2 vivo: a ver si puede salir
+C 0x46C4 muerto: se salta para siempre
+C 0x46C7 y se cuenta lo que queda de lista:
+C 0x46CE menos de 28 -> 0xE068 = 1...
+C 0x46D3 ...menos de 10 -> 2, y la salida del jefe cada pocos segundos (1 y 4)
+C 0x46E3 0xE068: cuanto disparan los que bajan (0x5665)
+C 0x46E8 nadie en la lista: la oleada acabada (0xE063)
+C 0x46EE el siguiente de la lista
+C 0x46F6 en la formacion: sale
+C 0x46FA fuera: uno menos de los que pueden estar fuera
+C 0x46FF estado 4: sale
+B 0x4703 ===== LOS GRAFICOS =====
+L 0x4703 prepara_vdp  Los registros del VDP (0x48D5), el logotipo ampliado desde la fuente, los patrones en los tres tercios, sus colores y los sprites: dos juegos de 6 dibujos girados de 90 en 90 grados dan las 24 posturas
+C 0x4703 R0-R7 de la tabla 0x48D5
+C 0x4713 la fuente (96 caracteres de 8 bytes) a 0xE000
+C 0x471E 0xE400-0xE7FF a cero: alli se monta el logotipo
+C 0x472B las 8 letras del logotipo (0x48A8: G A L A X I A N)
+C 0x4738 su dibujo en la fuente: 0x4B9A + 8 x el caracter
+C 0x4744 cada letra = 4 x 4 caracteres: cada punto de la letra se hace un cuadrado de 4 x 4 puntos
+C 0x4758 la letra siguiente, 4 caracteres a la derecha
+C 0x4761 los patrones: la fuente y el logotipo en los tres tercios (0x2000, 0x2800, 0x3000)
+C 0x4785 los colores del primer tercio, 8 bytes por caracter, por tramos:
+C 0x4788 0x00-0x09 (las cifras): blanco sobre negro (0xF1)
+C 0x4792 0x0A-0x2F (letras y "namcot"): rojo (0x81)
+C 0x4799 0x30-0x33 (el jefe en la formacion): amarillo oscuro (0xA1)
+C 0x479F 0x34-0x37 (los rojos): rojo oscuro (0x61)
+C 0x47A5 0x38-0x3B (los morados): magenta (0xD1)
+C 0x47AB 0x3C-0x3F (los verdes): verde oscuro (0xC1)
+C 0x47B1 0x40-0x43 (las estrellas): blanco
+C 0x47B7 0x44-0x47: blanco sobre transparente (0xF0)
+C 0x47BD 0x48-0x4F (las banderas de oleada): amarillo oscuro
+C 0x47C3 0x50-0x53 (las naves de reserva): azul claro (0x71)
+C 0x47C9 0x54-0x7F: verde oscuro
+C 0x47D0 0x80-0x9F (la fila de arriba del logotipo): verde (0x31)
+C 0x47D6 0xA0-0xBF: verde medio (0x21)
+C 0x47DC 0xC0-0xFF: verde oscuro
+C 0x47E2 al primer tercio (0x0000)
+C 0x47EE el segundo tercio igual, salvo las letras 0x0A-0x27 en azul claro (0x71): "PUSH SPACE KEY"
+C 0x4807 el tercero, con esas letras en blanco (el copyright)
+B 0x4820 Los sprites: los 6 dibujos del jefe (0x4F1A) girados hasta 24 posturas (dibujos 0-23), la nave, el misil y su explosion (24-31), los demas enemigos igual que el jefe (32-55) y explosiones y puntos (56-63)
+C 0x4820 6 dibujos de 32 bytes de 0x4F1A...
+C 0x482B ...y 0x486B gira cada uno 90 grados 6 dibujos mas alla, en cadena: 24 posturas
+C 0x4834 los 8 de 0x4E1A (la nave, el misil, explosiones) a 0xE300
+C 0x483F otros 6 de 0x4FDA...
+C 0x484A ...con sus giros: los demas enemigos
+C 0x4853 los 8 de 0x509A (puntos) a 0xE700
+C 0x485E los 64 dibujos a la tabla de sprites (0x1800)
+L 0x486B gira  18 dibujos de 16 x 16: cada uno es el que va 6 por delante girado 90 grados (cada cuarto de 8 x 8 traspuesto, y los cuartos cambiados de sitio)
+C 0x486E el cuarto de arriba a la derecha...
+C 0x4873 ...pasa a la izquierda
+C 0x4878 el de arriba a la izquierda, a la derecha (+0x10)
+C 0x487D abajo a la derecha (+0x18 del origen)...
+C 0x4886 ...y abajo a la izquierda
+C 0x488E el dibujo siguiente
+L 0x4896 gira_8  Un cuarto de 8 x 8 girado: el bit 7 de cada byte de DE va a la primera linea de HL, el 6 a la segunda...: filas por columnas
+C 0x489D el bit de arriba de A entra por la izquierda de la linea
+D 0x48A8 0x48B0 letras_logotipo  Las letras del logotipo en la fuente: G A L A X I A N
+L 0x48B0 amplia_fila  Un byte de la fuente -> 4 filas de 2 caracteres: cada par de bits da media fila de 4 puntos (0xF0 o 0x0F), repetida en 4 lineas
+C 0x48B3 4 pares de bits
+C 0x48B6 el bit de la izquierda: los 4 puntos de la izquierda
+C 0x48BE el de la derecha: los 4 de la derecha
+C 0x48C6 la linea, 4 veces
+D 0x48D5 0x48DD registros_vdp  R0-R7: SCREEN 2, sprites de 16 x 16, nombres en 0x3800, colores en 0x0000, patrones en 0x2000, sprites en 0x3C00 y 0x1800, borde negro
+L 0x48DD pinta_formacion  Cada cuadro, una de las 6 filas de la formacion (0xE045 da la vuelta de 0 a 5); en pausa ninguna
+C 0x48E2 la fila siguiente
+C 0x48EE la rutina de esa fila, de 0x48FC
+D 0x48FC 0x4908 filas_formacion  Las 6 rutinas, una por cuadro: verdes 3, la vuelta en el borde, jefes y rojos, morados, verdes 1 y verdes 2
+F 0x48FC w6
+L 0x4908 da_la_vuelta  Si alguien toco el borde (0xE046), la formacion cambia de sentido (0xE047 = -0xE047)
+L 0x491A fila_jefes  Los 4 jefes (caracteres 0x30-0x33) en las filas 0-1 de la pantalla y los 6 rojos (0x34-0x37) en las 2-3
+C 0x491A las dos filas de blancos al tampon 0xE005
+C 0x4925 4 bloques desde 0xE240, caracteres 0x30
+C 0x492E las dos filas, a la pantalla (25 caracteres)
+C 0x4946 los rojos: 6 bloques desde 0xE2C0, caracteres 0x34, filas 2 y 3
+L 0x4972 fila_morados  Los 8 morados (0xE380, caracteres 0x38), filas 4 y 5
+L 0x499E fila_verdes_1  10 verdes (0xE480, caracteres 0x3C), filas 6 y 7
+L 0x49CA fila_verdes_2  10 verdes (0xE5C0), filas 8 y 9
+L 0x49F6 fila_verdes_3  10 verdes (0xE700), filas 10 y 11
+L 0x4A22 fila_al_tampon  B bloques desde HL, con el caracter C: mueve cada uno en x con la formacion y, si esta en ella (estado 2), pone sus 2 x 2 caracteres en el tampon de dos filas
+C 0x4A22 hueco vacio: nada
+C 0x4A27 +1: la x, mas el paso de la formacion
+C 0x4A2D en x 8 o 0xB8, el borde: la vuelta (0x4908)
+C 0x4A39 solo los que estan en la formacion se pintan
+C 0x4A3E la columna: (x + 4) / 8
+C 0x4A4F arriba: C y C+1...
+C 0x4A54 ...abajo: C+2 y C+3
+L 0x4A6A estrellas  Los dibujos de los caracteres 0x40-0x43 (las estrellas) en los tres tercios: una ventana de 32 bytes de 0x4D9A que se corre un byte cada 2 cuadros, y las estrellas bajan
+C 0x4A6A 0xE004 baja cada cuadro; la mitad es el punto de la ventana
+C 0x4A7B a los patrones de los tercios 1, 2 y 3 (0x2200, 0x2A00, 0x3200)
+D 0x4A9A 0x4B9A fondos_filas  Cuatro fondos de dos filas (64 caracteres cada uno) con las estrellas fijas (0x40-0x43) entre blancos: sobre ellos se pinta la formacion
+F 0x4A9A 16
+D 0x4B9A 0x4D9A fuente  La fuente, 8 bytes por caracter: 0x00-0x09 cifras, 0x0A-0x23 letras, 0x24 blanco, 0x25 punto, 0x26 guion, 0x27 (c), 0x28-0x2F "namcot", 0x30-0x3F los enemigos en la formacion (2 x 2 caracteres cada uno)
+F 0x4B9A 8
+D 0x4D9A 0x4DDA tira_estrellas  Caracteres 0x40-0x47: 64 lineas con un punto en la 3 y en la 35. 0x4A6A sube a 0x40-0x43 una ventana de 32 lineas que se corre: la estrella baja
+F 0x4D9A 8
+D 0x4DDA 0x4E1A banderas  Caracteres 0x48-0x4F: las banderas de oleada del marcador, la pequena (1) y la grande (5), en 2 x 2
+F 0x4DDA 8
+D 0x4E1A 0x4F1A sprites_nave  8 dibujos de sprite de 16 x 16 (la nave, el misil, la explosion de la nave...). Los 4 primeros cuartos son ademas los caracteres 0x50-0x53: la nave de reserva del marcador
+F 0x4E1A 8
+D 0x4F1A 0x4FDA sprites_jefe  6 dibujos del jefe en vuelo: las posturas 0-5 (de 15 en 15 grados); 0x486B saca las 18 restantes girandolos
+F 0x4F1A 8
+D 0x4FDA 0x509A sprites_enemigo  Los 6 de los demas enemigos (el color dice cual); con sus giros son los dibujos 32-55 (+0x0B con el bit 7 = 0x80 + postura x 4)
+F 0x4FDA 8
+D 0x509A 0x519A sprites_puntos  8 dibujos: las explosiones de enemigo y los puntos que salen al cazar a un jefe en vuelo
+F 0x509A 8
+B 0x519A ===== LOS OBJETOS: 48 enemigos y 8 balas =====
+L 0x519A mueve_objetos  Cada cuadro: cada enemigo salta a la rutina de su estado (tabla 0x51D5) y cada bala baja
+C 0x519A 0xE090: el respiro sin balas tras cazar a un jefe, cuenta abajo
+C 0x51A4 48 bloques de 0x20 desde 0xE240
+C 0x51A9 el estado (byte 0, par) elige la rutina
+C 0x51BB la rutina, con HL en el bloque y B = el numero del enemigo (48 los jefes ... 1 el ultimo verde)
+C 0x51C5 las 8 balas (0xE840-0xE93F)
+L 0x51D3 salta_de  Salta a DE con `push de / ret`
+D 0x51D5 0x51F5 rutinas_estado  La rutina de cada estado (0, 2, 4 ... 0x1E)
+F 0x51D5 w4
+L 0x51F5 nada  Estados 0, 0x0C, 0x18-0x1E: no hacen nada
+L 0x51F6 vuelve_formacion  Estado 0x0A: el enemigo que salio por abajo baja desde arriba hasta su fila y vuelve a la formacion (estado 2)
+C 0x51F6 +1: la x de su sitio en la formacion
+C 0x51F8 +2: la fila...
+C 0x51FD +5: la y, un punto mas
+C 0x51FE C = cuanto le falta
+C 0x5201 llega: estado 2, en la formacion
+C 0x520A 0xE097: los que estan fuera; si era el ultimo...
+C 0x5212 ...se apaga el silbido del picado (0xE08F)
+C 0x5218 la y 0xD0 cerraria la tabla de sprites: se salta a 0xD1
+C 0x5220 +9: la x, la de su sitio
+C 0x5225 choca con el misil?
+C 0x5228 a menos de 20 puntos de su sitio...
+C 0x522C ...+0x12: si gira, sigue girando hacia la postura de reposo
+C 0x5235 da la vuelta entera (24 posturas)
+C 0x523C el dibujo: la postura x 4, con el bit 7 (0 el jefe, 1 los demas: dibujos 0x80 en adelante)
+L 0x5249 puntos_formacion  Los puntos de un enemigo cazado en la formacion: 30 verde, 40 morado, 50 rojo, 60 jefe (por B, su numero)
+C 0x5249 C = el escalon de 0x5C25
+C 0x524B el sonido del enemigo cazado (0xE080 = 1)
+C 0x5263 un jefe: el sonido largo (0xE080 = 10)
+L 0x526B en_formacion  Estado 2: si el misil va volando y le da (su caja de 2 x 2 caracteres), el enemigo muere en la formacion
+C 0x526B el misil volando (estado 8 o mas)
+C 0x5271 su columna: (x + 4) and 0xF8
+C 0x5279 la y del misil, a menos de 6 por debajo de la fila
+C 0x5280 la x, a menos de 6 a cada lado
+C 0x5289 tocado: los puntos
+C 0x528C un vivo menos
+C 0x5293 0xE220 = 0x0A: el misil se gasta
+C 0x529A estado 0x0E: explota
+C 0x529D +5 = la fila, +9 = la columna: la explosion sale en su sitio
+C 0x52B0 +0x0B: el dibujo 0xF0, la explosion
+C 0x52B3 +0x0C: color 14 (gris)
+C 0x52B7 +0x0E: 6 cuadros por dibujo
+C 0x52BD y se borran sus 4 caracteres de la pantalla:
+C 0x52BE la columna
+C 0x52C7 la fila x 4 + la columna = el sitio en la tabla de nombres
+L 0x52C9 borra_2x2  Pone en la pantalla, en el sitio L (fila) | C (columna), el fondo de estrellas de 0x4A9A: 2 x 2 caracteres
+C 0x52D2 la fila de arriba (0x3800 + sitio)...
+C 0x52D7 ...con el fondo de ese mismo sitio
+C 0x52E4 la de abajo
+L 0x52F7 explota  Estado 0xE: la explosion avanza un dibujo cada 6 cuadros (de 0xF0 a 0xFC); al acabar el hueco queda libre o, si lleva puntos (+0x1B), los ensena (estado 0x16)
+C 0x52F7 +0x0E: los cuadros de este dibujo
+C 0x52FF +0x0B: el dibujo siguiente
+C 0x5306 pasado 0xFC (vuelve a 0): acabo
+C 0x530D +0x1B: los puntos que ensenar
+C 0x5314 +0x0B = el dibujo de los puntos
+C 0x531D +0x0E: 120 cuadros
+C 0x5325 estado 0x16: los puntos
+L 0x5328 ensena_puntos  Estado 0x16: los puntos se ven hasta que pasa la cuenta y el hueco queda libre
+L 0x5335 sale  Estado 4: el enemigo deja la formacion. Uno mas fuera (0xE097), el silbido del picado, y pone su vuelo: posicion, velocidad de 0x56EB, postura 0, balas, giro; borra sus caracteres de la pantalla
+C 0x5335 0xE08F = 0: alguien fuera...
+C 0x5339 ...y 0xE08C = 1: empieza el silbido
+C 0x533D uno mas fuera
+C 0x5344 estado 6: en vuelo
+C 0x5347 +1: la x de su sitio...
+C 0x534D +2: la fila
+C 0x534E la velocidad en y de la postura 0
+C 0x5353 +3/+4: la velocidad en y; +5 = la y (la fila)
+C 0x5358 +6 = 0: la parte baja de la y
+C 0x535C la velocidad en x de la postura 0: +7/+8
+C 0x5364 +9 = la x; +0x0A = 0
+C 0x536B la columna, para borrarla
+C 0x5371 +0x0D: las balas de este picado
+C 0x5376 +0x0E: 3 cuadros por postura
+C 0x5379 +0x0F: la postura 0
+C 0x537C la fila, en el sitio de la tabla de nombres
+C 0x5380 y fuera sus caracteres
+L 0x5384 vuela  Estado 6: el enemigo da la vuelta al salir. Suma las velocidades a la posicion (y y x de 16 bits), mira el misil, y cada 3 cuadros cambia de postura con +0x10 hasta la 12: alli empieza el picado
+C 0x5384 +3: la velocidad en y, alta
+C 0x5389 +4: la baja
+C 0x538C +6 += +4...
+C 0x538F ...+5 += +3 con el acarreo: la y
+C 0x5393 +7/+8: la velocidad en x; +9/+0x0A: la x
+C 0x539F por la izquierda fuera (0xE0 o mas): 0
+C 0x53A3 por la derecha, hasta 0xB8
+C 0x53AF choca con el misil?
+C 0x53B7 +0x0E: los cuadros por postura
+C 0x53B9 cada 3...
+C 0x53BC +0x0F: la postura; la 12 (cabeza abajo) acaba la vuelta
+C 0x53C2 +0x10: el giro (+1 o -1), dando la vuelta entre 0 y 23
+C 0x53D4 el dibujo = la postura x 4, con el bit 7 (jefe o no)
+C 0x53E0 y la velocidad de esa postura (0x56EB): +4/+3 la y, +8/+7 la x
+L 0x5402 empieza_picado  Acaba la vuelta: estado 8, picado hacia la nave. Calcula cuanto se desvia en x hacia ella (limitado a +-0x20..0x50) y la x de destino a media pantalla
+C 0x5402 estado 8: picado
+C 0x540B C = +0x10 (si la nave esta a la derecha)
+C 0x540D la x de la nave, entre 0x3C y 0x7C
+C 0x541F menos la del enemigo; a la izquierda, -0x10
+C 0x5424 la mitad mas el empujon...
+C 0x5429 ...entre 0x20 y 0x50 a la derecha...
+C 0x5436 ...o entre -0x50 y -0x20 a la izquierda
+C 0x544A +0x16: la x de destino
+C 0x544E +0x13-0x15 a cero: la velocidad de la curva
+C 0x5458 +0x12: menos el desvio: la x arranca en su sitio y la curva la lleva al destino
+C 0x545C si el destino se sale de la pantalla (0xB8)...
+C 0x5467 ...se parte el desvio por la mitad
+L 0x5474 pica  Estados 8 y 0x14: el picado. En x un muelle (0x5648 dos veces): la x oscila alrededor del destino; la y baja un punto por cuadro, dispara a ciertas alturas, y cada 8 cuadros orienta el dibujo hacia la nave. Abajo del todo vuelve arriba
+C 0x5474 +0x11: la fuerza de la curva (de 0x4403); +0x12/+0x13: lo apartado del destino
+C 0x547D +0x14/+0x15: la velocidad en x
+C 0x5481 la velocidad += -apartado x fuerza: tira hacia el destino...
+C 0x548A ...y el apartado += la velocidad x fuerza: un muelle
+C 0x548D +0x16 (destino) + la curva = la x
+C 0x549B +9: la x
+C 0x549F +5: la y, un punto mas
+C 0x54A2 la y 0xD0 cerraria la tabla de sprites: 0xD1
+C 0x54AD choca con la nave o con el misil?
+C 0x54B0 en 0xC0, abajo del todo
+C 0x54B6 con mas atacantes permitidos que vivos...
+C 0x54C0 ...en la y 0x60 y la x entre 0x30 y 0x88...
+C 0x54CE ...vuelve a dar una vuelta (estado 6, postura 12)
+C 0x54E0 +0x0D: le quedan balas? dispara en las alturas de 0x567B
+C 0x54E5 0xE068: cuantos menos quedan por salir, mas balas (0x5665)
+C 0x54EC +0x0E: cada 8 cuadros...
+C 0x54F4 ...el dibujo mira hacia la nave: la distancia en x
+C 0x54FB a la izquierda: se calcula como a la derecha y se refleja la postura (0x60 - postura)
+L 0x5510 apunta  Elige la postura del enemigo segun donde este la nave: compara la distancia en x con la que falta en y (enteros, mitades y cuartos) y pone uno de los dibujos 0x00-0x30 conservando el bit 7 (jefe)
+C 0x5510 E = la y + 0x18
+C 0x5514 la y de la nave + 0x18, menos la del enemigo: lo que falta
+C 0x551A la nave mas arriba: 0x5588
+C 0x551C mas lejos en x que en y: 0x5541
+C 0x553A casi en vertical: postura 0x2C
+C 0x5565 0x18: de lado
+C 0x556C 0x20
+C 0x5573 0x28
+C 0x557A 0x24
+C 0x5581 0x30: cabeza abajo
+C 0x55AF 0x00: cabeza arriba
+C 0x55B4 0x08
+C 0x55BB 0x0C
+C 0x55C2 0x10
+C 0x55E6 0x14
+L 0x55ED abajo_del_todo  El enemigo llega abajo (y 0xC0). Un jefe con la nave viva y sitio para atacar vuelve con sus balas; los demas vuelven a la formacion por arriba (estado 0x0A). El jefe que escapa (estado 8, sin sitio) se pierde y cuenta para la oleada siguiente
+C 0x55ED un jefe (numero 0x2D o mas)...
+C 0x55F2 ...con la nave en juego...
+C 0x55F9 ...y sitio para atacar...
+C 0x5603 ...recarga las balas y sigue picando
+C 0x560A estado 0x0A: vuelve por arriba
+C 0x5611 +0x0B: la postura 0x30, cabeza abajo
+C 0x561A era un picado (8)...
+C 0x561E ...de un jefe...
+C 0x5622 ...sin sitio para atacar:
+C 0x562B un vivo menos...
+C 0x5634 ...el hueco libre...
+C 0x5636 ...y 0xE04A, un jefe escapado mas
+C 0x563D uno menos fuera; si no queda ninguno, calla el silbido
+L 0x5648 suma_veces  (HL+1,HL) += D, C veces, con signo: un paso del muelle
+C 0x564B D negativo: resta con el prestamo
+L 0x5665 mas_balas  Balas de mas segun 0xE068 (1 o 2): en las alturas 0x3A, 0x26 y 0x12 tambien dispara
+L 0x567B dispara_si  Las balas normales: en las alturas 0x4E y 0x62 (y 0x76 desde la oleada 2) gasta una de +0x0D y dispara
+C 0x568D una bala menos
+L 0x568E dispara  Si no hay respiro (0xE090), pone una bala en un hueco libre de los 8: sale del enemigo hacia la nave, con la pendiente limitada
+C 0x5694 B = lo que falta en y hasta la nave
+C 0x5699 C = el sentido en x (+1 o -1)
+C 0x569B A = la distancia en x
+C 0x56A9 los 8 huecos de bala
+C 0x56B8 ninguno libre: no dispara
+C 0x56C1 estado 6
+C 0x56C6 +3: el sentido; +4: lo que falta en y; +5: la y
+C 0x56CD la distancia en x, como mucho 3/4 de la que falta en y
+C 0x56DB +7: el paso en x (numerador)...
+C 0x56DD ...+8 = 0, el resto...
+C 0x56E0 ...+9: la x
+C 0x56E3 +0x0B: el dibujo 0x64 (la bala), +0x0C: color 10
+D 0x56EB 0x574B velocidades  La velocidad en y y en x (16 bits con signo, 1/256 de punto) de las 24 posturas: un circulo
+F 0x56EB w4
+L 0x574B mueve_bala  Una bala: baja 2 puntos por cuadro y avanza en x con un Bresenham (0x57A2); fuera por abajo (0xC0) o por un lado se apaga. Si toca la nave, la nave explota
+C 0x574E estado 6 (para el sprite)
+C 0x5753 +3: el sentido en x; +4: lo que falta en y
+C 0x5757 +5: la y, dos puntos mas
+C 0x575A abajo del todo: fuera
+C 0x5768 dos pasos en x
+C 0x576E la nave en juego...
+C 0x5774 ...en la altura de la nave (0xA6-0xB2)...
+C 0x577D ...y a menos de 5 puntos en x
+C 0x5786 la bala, fuera
+C 0x578C la nave explota: estado 8...
+C 0x5791 ...+0x0E: 2 cuadros por dibujo...
+C 0x5796 ...+0x0B/+0x0C: el dibujo 0x68 y el color 15...
+C 0x579C ...y el sonido de la nave que explota
+L 0x57A2 paso_bala  Un paso del Bresenham: suma el paso en x al resto; al pasar de lo que falta en y, la x avanza un punto en su sentido. Si la x se sale, la bala se apaga
+L 0x57BE choca_nave  Un enemigo picando que toca la nave: los dos explotan (la nave y el enemigo, con sus puntos); si no, mira el misil
+C 0x57BE la nave en juego...
+C 0x57C6 ...en su altura...
+C 0x57D1 ...y a menos de 6 en x
+C 0x57DC la nave explota
+L 0x57F5 choca_misil  Un enemigo en vuelo y el misil: a menos de 6 en y y en x, el misil se gasta y el enemigo explota con sus puntos de vuelo
+C 0x57F5 el misil en la nave (6): no vuela
+C 0x57FB la y
+C 0x5802 la x
+C 0x580B el misil, gastado
+C 0x5810 se tira la vuelta: la rutina del estado acaba aqui
+C 0x5815 estado 0x0E: explota
+C 0x581D el dibujo 0xF0 y el color 15
+C 0x5824 6 cuadros por dibujo
+C 0x5826 un vivo menos, uno menos fuera
+C 0x5830 ninguno fuera: calla el silbido
+C 0x5835 el sonido del enemigo cazado
+C 0x583A los puntos en vuelo: 60 verde, 80 morado, 100 rojo...
+C 0x584E ...el jefe: desde el escalon 8 (300) y el dibujo 0xE8
+C 0x5852 su primer escolta...
+C 0x585B ...y el segundo
+C 0x5864 del 9 para arriba se baja uno
+C 0x5867 +0x1B: el dibujo de los puntos que se ensenaran
+C 0x586A el sonido largo
+C 0x586F 0xE090: 240 cuadros sin balas
+L 0x5877 escolta_puntos  Un escolta del jefe cazado: ya muerto (0) o explotando (0x0E) sube un escalon de puntos; el "sin escolta" (0x0C) lo baja. Asi salen 150 solo, 200 con uno, 300 con dos y 800 si se cazan los dos escoltas antes
+L 0x5888 tope_puntos  Desde el escalon 9 se baja uno: con dos escoltas, uno cazado antes da 300 (9 -> 8) y los dos, 800 (10 -> 9)
+B 0x5892 ===== LA NAVE Y EL MISIL =====
+L 0x5892 mueve_nave  La nave (0xE200): sale en su sitio, se mueve con el mando, dispara al soltar y volver a apretar; tocada, explota en 6 dibujos (0x68-0x7C) y se apaga. Mientras suena la melodia de empezar no hace nada
+C 0x5892 0xE07C: la melodia de empezar sonando
+C 0x589B en marcha (6) o explotando (8)
+C 0x589F estado 2: a punto de salir
+C 0x58A2 estado 6, la y 0xAC...
+C 0x58AA ...la x 0x68 (el centro)...
+C 0x58B0 ...el dibujo 0x60 y el color 7 (azul claro)
+C 0x58BC el mando
+C 0x58C2 derecha: un punto, hasta 0xB8
+C 0x58CD izquierda: hasta 0
+C 0x58D6 +0x0E: los cuadros con el boton apretado
+C 0x58D9 algun boton (bits 4-7)
+C 0x58DF apretado: se cuenta; solo al primer cuadro (cuenta and 0x1F = 0) sale el misil
+C 0x58E4 el misil en la nave (6)...
+C 0x58EA ...sale (8)...
+C 0x58EF ...con su sonido
+C 0x58F5 suelto: 0xFE, el siguiente apreton da 0xFF -> 0: dispara
+C 0x58F8 explotando: +0x0E, cada 6 cuadros...
+C 0x58FF ...el dibujo siguiente (de 0x68 a 0x7C)
+C 0x5906 pasado 0x7C (al 0x80, negativo): se apaga
+L 0x590C lee_mando  E = el mando 1 (RDPSG 14) y el teclado juntos, a nivel bajo: bit 2 izquierda, 3 derecha, 4 boton A o X, 5 boton B o Z, 7 espacio. Primero R15 = 0x8F para leer el puerto 1
+C 0x590C R15: el puerto de mandos 1
+C 0x5913 RDPSG 14: los bits del mando
+C 0x5918 bits 6-7 a 1
+C 0x591B SNSMAT fila 8: cursores y espacio
+C 0x5920 derecha (bit 7) -> bit 3
+C 0x5926 izquierda (bit 4) -> bit 2
+C 0x592C espacio (bit 0) -> bit 7
+C 0x5931 SNSMAT fila 5: Z (bit 7) -> bit 5...
+C 0x593B ...y X (bit 5, dos desplazamientos mas) -> bit 4
+L 0x5941 mueve_misil  El misil (0xE220): en la nave va pegado encima (y 0xA2, la x de la nave); disparado (8) sube 4 puntos por cuadro hasta salir por arriba; gastado (0x0A) vuelve a la nave
+C 0x5944 volando
+C 0x594A en la nave
+C 0x594F gastado o nuevo: a la nave (6), dibujo 0x64 y color 11
+C 0x5957 sin nave, fuera de la pantalla (0xE0)
+C 0x5960 con nave, 0xA2: justo encima
+C 0x5965 la x, la de la nave
+C 0x596C 4 puntos arriba
+C 0x5974 entre 0xE0 y 0xF5: ya salio
+B 0x597D ===== EL JEFE CON ESCOLTA =====
+L 0x597D sale_con_escolta  Estado 0x10: el jefe deja la formacion (como 0x5335) con el giro de +0x10, y sus escoltas salen con ese mismo giro; el jefe pasa a 0x12
+C 0x597D el jefe sale como cualquiera
+C 0x5983 estado 0x12: volando en grupo
+C 0x5987 +0x1C: su giro
+C 0x598D el primer escolta...
+C 0x5996 ...y el segundo, si no es el "sin escolta" (0x0C)
+L 0x59A0 sale_escolta  Un escolta: +0x10 = el giro del jefe, y sale (0x5335)
+L 0x59AF vuela_grupo  Estado 0x12: el jefe da la vuelta como 0x5384; al acabarla (postura 12) pasa a 0x14, calcula el picado (con otros limites: 0x40-0x78) y lo copia a sus escoltas, que pican con el (estado 8)
+C 0x59B2 +3..+0x0A: la y y la x, como 0x5384
+C 0x59DD choca con el misil?
+C 0x59E5 cada 3 cuadros, la postura siguiente
+C 0x59EA la 12: empieza el picado
+C 0x5A30 estado 0x14: el jefe pica
+C 0x5A39 la x de la nave, entre 0x40 y 0x78
+C 0x5A4D el desvio, como 0x5402
+C 0x5A8A con 0x10 menos de margen a la derecha (0x98): los escoltas van a su lado
+C 0x5AA5 a los dos escoltas, lo mismo
+L 0x5AB4 copia_picado  Un escolta vivo y en el grupo (no 0, 0x0C ni 0x0E) pasa a picar (8) con el desvio y el destino del jefe, y su x de destino desplazada lo que este de el
+C 0x5ABD estado 8
+C 0x5AC2 +0x11-0x15 del jefe
+C 0x5AE0 +0x16: su x menos el desvio
+B 0x5AEA ===== EL MARCADOR =====
+L 0x5AEA marcador  La columna de la derecha: HI-, SCORE, SCORE, el record y los puntos
+C 0x5AEA "HI-" en la fila 0...
+C 0x5AF6 ..."SCORE" en la 1
+C 0x5B02 "SCORE" de los puntos, fila 3
+C 0x5B0E el record, fila 2
+C 0x5B20 los puntos, fila 4
+L 0x5B32 suma_puntos  Suma el escalon C de 0x5C25 a los puntos (BCD, sin la ultima cifra), los ensena, da la nave extra a los 5000 y sube el record si se pasa
+C 0x5B35 el escalon
+C 0x5B3C el byte bajo de los puntos (0xE06F)...
+C 0x5B45 ...con su acarreo al medio...
+C 0x5B4E ...y al alto
+C 0x5B54 los puntos al marcador
+C 0x5B66 0xE070: la nave extra ya dada
+C 0x5B6D 0xE06E >= 5: 5000 puntos
+C 0x5B74 una sola vez
+C 0x5B79 una nave mas, en la reserva
+C 0x5B84 0xE08A: el sonido de la nave extra
+C 0x5B89 se compara con el record, byte a byte de arriba abajo
+C 0x5B9E mayor: los puntos al record...
+C 0x5BA4 ...y al marcador
+L 0x5BBA cifras  Los 3 bytes BCD de HL a 6 cifras en 0xE073 (0xE072 + 1), cambiando los ceros de la izquierda por blancos (0x24), y el 0 final siempre: 7 cifras
+C 0x5BBD B = 3 bytes, C = 0x24 el blanco
+C 0x5BC0 un byte a 0: dos blancos
+C 0x5BCC todo a cero: "00" al final
+C 0x5BD1 la cifra alta
+C 0x5BD5 a 0 y aun a la izquierda: blanco
+C 0x5BDC la baja, siempre
+C 0x5BE2 desde aqui los ceros si se ven
+C 0x5BE7 el 0 del final... (0xE079 a 0)
+L 0x5BEA naves_reserva  Las naves de reserva en el marcador (filas 6-7): A and 3 naves de 2 x 2, de 0x5C0D (3 naves) corridas hacia la derecha
+C 0x5BEA 0x5C13 = ninguna; cada nave, dos bytes antes
+C 0x5BF6 la fila de arriba (0x38D9)...
+C 0x5C00 ...y la de abajo, 12 bytes despues
+D 0x5C0D 0x5C25 naves_marcador  Las naves de reserva, dos filas de 12: arriba 3 naves (0x50 0x52) y 6 blancos, abajo 3 (0x51 0x53) y 6 blancos. Se pintan 6 bytes desde 0x5C13 menos 2 por nave: una ventana que se corre
+F 0x5C0D 12
+D 0x5C25 0x5C2F escalones_puntos  Los puntos de cada escalon, en BCD sin la ultima cifra: 30, 40, 50, 60, 80, 100, 150, 200, 300, 800
+F 0x5C25 10
+L 0x5C2F banderas_oleada  Las banderas de la oleada en el marcador (fila 14 hacia arriba): una grande por cada 5 y una pequena por cada una; desde la 10, las decenas con otra bandera
+C 0x5C2F de la 10 en adelante: 0x5C63
+C 0x5C37 abajo a la derecha (0x3AD9), 6 sitios por fila
+C 0x5C3D 5 o mas: una grande (0x4A/0x4C) y el resto pequenas
+C 0x5C4E las pequenas (0x48)
+C 0x5C59 lo que sobra de la fila, en blanco
+C 0x5C63 B = las decenas
+C 0x5C6E una por decena (0x4E/0x4C), en la fila de arriba (0x3A99)...
+C 0x5C82 ...y al llenar una, la de encima
+C 0x5C95 y las unidades como antes
+L 0x5C99 bandera  Una bandera de 2 caracteres en vertical, A arriba y A+1 abajo, en la columna siguiente (WRTVRM dos veces)
+L 0x5CAE bandera_blanca  Lo mismo con blancos
+B 0x5CC3 ===== EL SONIDO =====
+L 0x5CC3 calla  Los 14 registros del PSG de 0x5CD0 a 0xE09E y se escriben: todo callado
+C 0x5CCE salta a escribirlos (0x5D1A)
+D 0x5CD0 0x5CDE psg_silencio  R0-R13: todo a 0 menos R7 = 0xB8 (los tonos abiertos, el ruido cerrado)
+L 0x5CDE sonido  Cada cuadro: los registros a silencio y, en juego, cada efecto escribe los suyos encima: el zumbido de la formacion, el misil, la melodia de empezar, el silbido del picado, las melodias de cazar, la nave extra y la explosion. Despues los 12 primeros registros al PSG
+C 0x5CE9 sin juego (titulo, pausa): silencio
+C 0x5CEF el zumbido: el canal A sube de tono en 32 pasos (0xE0AE)...
+C 0x5CFB ...R0 = 0xA0 + 4 x paso. R1 vale siempre 1: el ldir de arriba lo deja a 0 en cada cuadro antes del inc
+C 0x5D00 volumen 7
+C 0x5D05 el misil
+C 0x5D08 la melodia de empezar
+C 0x5D0B el silbido de los que pican
+C 0x5D0E los sonidos de cazar
+C 0x5D11 las melodias
+C 0x5D14 la nave extra
+C 0x5D17 la explosion de la nave
+C 0x5D1A R0-R11 al PSG
+C 0x5D28 R12 y R13 solo si R12 no es 0: escribir R13 vuelve a empezar la envolvente
+L 0x5D37 empieza_melodia  0xE07B = 1 (la partida empieza): arranca la melodia 0x5F4D
+C 0x5D3F 0xE07C: la melodia de empezar; 0xE07D: su cuenta
+L 0x5D4D silbido  El silbido de los que pican, en el canal A: al salir uno (0xE08C) empieza en 0xC9; sube y baja en cuadros alternos; con todos en la formacion (0xE08F) calla
+C 0x5D53 el que sale: escalon 2 y la frecuencia 0xC9
+C 0x5D62 nadie fuera: nada
+C 0x5D67 en los cuadros impares no cambia
+C 0x5D6D pasado 0x191 sube el escalon (0xE08D)...
+C 0x5D7E ...y hasta 0x27D sube 4 cada 2 cuadros (mas grave)
+C 0x5D8B el escalon, and 3: 0 -> 0x191 fijo...
+C 0x5D98 ...impar -> el doble menos 0x191; par -> tal cual
+C 0x5DA3 la mitad, a R0/R1
+C 0x5DAB volumen 10
+L 0x5DB1 cazado  El sonido de un enemigo cazado (0xE080): uno normal (1) suena la melodia 0x5FA2 si no esta la del jefe; un jefe (10), la 0x5FC4
+C 0x5DC0 sonando la del jefe: nada
+C 0x5DC5 0xE082: la corta
+C 0x5DD4 0xE081: la del jefe
+L 0x5DE7 melodias  Las tres melodias (empezar, cazado, jefe cazado), cada una con su bandera; comparten la cuenta (0xE07D), el puntero (0xE07E) y el canal A con volumen 14
+L 0x5DF6 melodia  Una melodia: cada nota dura lo que diga su byte; al acabar lee la siguiente: los 5 bits bajos, la nota (0x5E46); los 3 altos, la duracion (0x5E86). 0xE0 acaba
+C 0x5DFA volumen 14
+C 0x5DFF la nota que sonaba
+C 0x5E05 la cuenta de cuadros
+C 0x5E0C la nota siguiente
+C 0x5E10 0xE0: fin
+C 0x5E18 la nota x 2: su frecuencia en 0x5E46
+C 0x5E29 a R0/R1, y se guarda
+C 0x5E2F los 3 bits altos: la duracion de 0x5E86
+C 0x5E43 la bandera de la melodia, a 0
+D 0x5E46 0x5E86 notas  32 periodos del PSG (R0/R1): 0 el silencio, de 0x13E a 0x28 bajando, unos sueltos (0x11C, 0xFD...) y 0 al final
+F 0x5E46 w8
+D 0x5E86 0x5E8E duraciones  Las 8 duraciones en cuadros: 1, 2, 4, 8, 16, 32, 64 y 0 (que contaria 256)
+L 0x5E8E nave_extra  El aviso de nave extra (0xE08A): 128 cuadros en el canal C, a ratos de 4 cuadros con tono 0x9F y sin tono, volumen 12
+L 0x5EB4 suena_misil  El misil (0xE084): 9 cuadros en el canal B, con las frecuencias de 0x5EDE de la ultima a la primera, volumen 12
+D 0x5EDE 0x5EF0 notas_misil  Las 9 frecuencias del misil (R2/R3), leidas de la ultima a la primera
+F 0x5EDE w9
+L 0x5EF0 explosion_nave  La nave que explota (0xE087): ruido en el canal B a volumen 15 y tono grave en C 6 cuadros, uno callado, y la envolvente de bajada (R12 = 0x30, R13 = 9) 90 cuadros
+C 0x5EF7 6 cuadros fuertes; 2 pasos para la envolvente
+C 0x5EFE volumen 15
+C 0x5F03 R6: el ruido mas grave
+C 0x5F08 R2/R3: 0x5F9
+C 0x5F11 el canal C libre: tono 0xFFF a ese volumen y R7 0x88 (ruido en B y C)...
+C 0x5F13 ...con la nave extra sonando en C, R7 0xA8: ruido solo en B
+C 0x5F24 la cuenta de los cuadros fuertes
+C 0x5F2C acabada: un cuadro callado
+C 0x5F30 la envolvente: 2, 1...
+C 0x5F3B ...al 0, 100 cuadros con R12 = 0x30 y R13 = 9 (bajada)
+C 0x5F47 volumen 16: el de la envolvente
+C 0x5F4B al 10 se acaba
+D 0x5F4D 0x5FA2 melodia_empezar  La melodia de empezar la partida: [nota + duracion x 32] ... 0xE0
+D 0x5FA2 0x5FC4 melodia_cazado  La de cazar un enemigo
+D 0x5FC4 0x5FF7 melodia_jefe  La de cazar un jefe
+D 0x5FF7 0x6000 relleno  0xFF hasta el final del cartucho
+C 0x401D el `jp`...
+C 0x4022 ...y su destino, en H.KEYI
+C 0x4028 de 0xE001 en adelante...
+C 0x402B ...0xFFF bytes...
+C 0x402E ...el primero a 0 y se arrastra
+C 0x4035 en 0xE000, el estado
+C 0x4038 la interrupcion, abierta: la del VDP llegara al final del cuadro
+C 0x4053 un cuadro mas
+C 0x405A en pausa...
+C 0x405B ...ni sprites ni estados: a esperar
+C 0x4060 DE: la tabla de sprites en RAM (0xEA00)
+C 0x4066 estado < 6...
+C 0x4068 ...sin sprite
+C 0x406C +5
+C 0x4070 la y a la tabla
+C 0x4073 +9
+C 0x4077 la x
+C 0x407A +0x0B
+C 0x407C el dibujo
+C 0x407F +0x0C
+C 0x4080 el color
+C 0x4083 al principio del bloque
+C 0x4086 guarda la cuenta
+C 0x408A +0x20: el bloque siguiente
+C 0x408C 0x3A objetos
+C 0x4090 tras el ultimo sprite
+C 0x4094 la tabla de sprites del VDP
+C 0x4097 32 sprites x 4 bytes
+C 0x40A6 al estado
+C 0x40B4 y a esperar la interrupcion
+C 0x40BD solo ese bit
+C 0x40C3 las lecturas de antes...
+C 0x40C4 ...corridas un bit a la derecha...
+C 0x40C7 ...con la nueva en el bit 3
+C 0x40CB si no es el flanco, nada
+C 0x40D0 ya estaba en pausa
+C 0x40D2 A = 0
+C 0x40D6 E = 0: el volumen
+C 0x40D7 A = 1
+C 0x40E3 no estaba en pausa (titulo): nada
+C 0x40E5 se sale de la pausa...
+C 0x40EA ...y el juego sigue
+C 0x40F2 0xE06A = 0
+C 0x40F5 0xE06C = 0
+C 0x40FA 0xE06B = 5
+C 0x40FD al titulo
+C 0x4158 fila 13, columna 8
+C 0x415B 9 letras
+C 0x415E LDIRVM
+C 0x4163 cuenta hasta dar la vuelta
+C 0x4169 el reloj
+C 0x416D hasta 0
+C 0x4170 0xE048 = 0
+C 0x4173 la pantalla en blanco
+C 0x4179 fila 1, columna 17
+C 0x417C "HI-SCORE": los 8 bytes seguidos
+C 0x4185 fila 1, columna 6
+C 0x4191 a cifras (0xE073)
+C 0x4197 fila 2, columna 18
+C 0x41A3 los puntos a cifras
+C 0x41A9 fila 2, columna 5
+C 0x41B5 desde el caracter 0x80...
+C 0x41B7 ...los 128 seguidos en el tampon
+C 0x41BA hasta el 0xFF
+C 0x41BF fila 5
+C 0x41C2 128 caracteres: 4 filas
+C 0x41CB fila 12, columna 8
+C 0x41D7 fila 15, columna 11
+C 0x41E3 fila 19, columna 4
+C 0x41EF fila 21, columna 6
+C 0x41FE E: los bits a 0 son lo apretado
+C 0x41FF al reves: a 1
+C 0x4200 los botones y el espacio (bits 4-7)
+C 0x4202 nada: otro cuadro
+C 0x420E 0xE06E
+C 0x4211 0xE06F
+C 0x4222 0xE071: las naves
+C 0x422A la oleada 1
+C 0x423A el reloj a 0
+C 0x423D un cuadro...
+C 0x4240 ...hasta 200 cuadros
+C 0x4247 uno mas
+C 0x424C la nave sale
+C 0x4252 a jugar
+C 0x4254 el marcador...
+C 0x4257 ...y cuatro cuadros de respiro
+C 0x4269 la oleada siguiente
+C 0x426C hasta la 99
+C 0x4270 se guarda
+C 0x4273 las banderas del marcador
+C 0x4279 un cuadro...
+C 0x4281 ...hasta que este
+C 0x4283 un cuadro de la partida
+C 0x428F el reloj
+C 0x4292 el bit 4: 16 cuadros si y 16 no
+C 0x4296 los cinco blancos
+C 0x4299 fila 3, columna 25
+C 0x429F a la pantalla
+C 0x42A6 a la oleada siguiente
+C 0x42AD la salida del jefe con escolta
+C 0x42B3 la nave en marcha...
+C 0x42C2 ...mientras la nave exista
+C 0x42C7 los 0x38 objetos desde 0xE240 (48 enemigos y 8 balas)
+C 0x42CF el estado...
+C 0x42D0 ...4 o mas: fuera de la formacion...
+C 0x42D2 ...se espera otro cuadro
+C 0x42D4 el siguiente
+C 0x42DA una nave menos
+C 0x42DF la reserva: las que quedan menos la que sale
+C 0x42E5 la nave sale
+C 0x42E8 y a jugar
+C 0x4304 0xE049 = 0
+C 0x430A la tabla de escoltas
+C 0x430D 4 huecos de jefe
+C 0x4310 en la formacion?
+C 0x4312 si: este sale
+C 0x4314 no: el siguiente jefe...
+C 0x4318 ...+0x20...
+C 0x4319 ...y su puntero de escoltas
+C 0x431E ningun jefe en la formacion: nada
+C 0x4320 IX = el bloque del jefe
+C 0x4323 el puntero a sus 3 escoltas
+C 0x4329 un escolta: su bloque
+C 0x432E en la formacion?
+C 0x4330 si: primer escolta
+C 0x4333 el siguiente
+C 0x4348 hecho
+C 0x434C +0x17/+0x18 = el escolta 1
+C 0x4354 sin segundo escolta
+C 0x435E hecho
+C 0x435F otro candidato
+C 0x4363 su estado
+C 0x4364 en la formacion?
+C 0x4366 no: el siguiente
+C 0x436B +0x19/+0x1A = el escolta 2
+C 0x4372 hecho
+C 0x4373 filas 0-7: el fondo de estrellas
+C 0x4379 256 bytes
+C 0x437F filas 8-15
+C 0x438B filas 16-23
+C 0x4397 la pantalla de juego vacia, con sus estrellas
+C 0x43A0 768: la pantalla entera
+C 0x43A9 los datos de 0x4403
+C 0x43AC 48 enemigos
+C 0x43B1 byte 1
+C 0x43B5 byte 2
+C 0x43B9 +3 -> +0x0B
+C 0x43BC byte 3
+C 0x43C0 byte 4
+C 0x43C4 +0x0C -> +0x10
+C 0x43C8 byte 5
+C 0x43CC byte 6
+C 0x43CF +0x11 -> +0x20: el bloque siguiente
+C 0x43D2 con su acarreo
+C 0x43D5 los 48
+C 0x43DC 2 o mas?
+C 0x43E1 el jefe 3, fuera
+C 0x43E4 un vivo menos
+C 0x43E8 era 1?
+C 0x43E9 si: el jefe 2 se queda
+C 0x43EC el jefe 2, fuera
+C 0x43EF otro vivo menos
+C 0x43F7 0xE046 = 0
+C 0x43FB 0xE047 = 1
+C 0x43FF 0xE067: los vivos
+C 0x4402 hecho
+C 0x4526 0xE04C = 60
+C 0x452C a 0xE04D...
+C 0x452F ...16 bytes
+C 0x4535 0xE049: sin salida de jefe pedida
+C 0x4538 0xE05D: sin salida en marcha
+C 0x453B 0xE063: oleada sin acabar
+C 0x453E 0xE068: sin balas de mas
+C 0x4549 la 1?
+C 0x454C C: 10 segundos
+C 0x454E E: 3 balas
+C 0x4550 no es la 1
+C 0x4553 la 1: 29 segundos...
+C 0x4555 ...y 20
+C 0x4560 0xE060
+C 0x4563 B: 1 atacante
+C 0x4568 la 5 o mas?
+C 0x456C 2
+C 0x456F 0xE062
+C 0x4573 0xE061
+C 0x4579 0xE064
+C 0x457E 0xE066
+C 0x4581 hecho
+C 0x45FD un cuadro menos
+C 0x4601 aun no es el segundo
+C 0x4604 un segundo
+C 0x460D C = los vivos
+C 0x4611 permitidos < vivos?
+C 0x4612 si: normal
+C 0x4616 no: el contador 0 a 1, salta en este segundo
+C 0x461E la 7 o mas?
+C 0x4622 7
+C 0x4624 B = oleada (hasta 7)...
+C 0x4625 ...+ 1
+C 0x4627 aun no
+C 0x462A la recarga
+C 0x462C la bandera arriba
+C 0x462E el siguiente contador
+C 0x4630 y su recarga
+C 0x4631 los B contadores
+C 0x4636 un segundo menos
+C 0x4637 aun no: al atacante de mas
+C 0x463C 0x20
+C 0x463F 4 jefes
+C 0x4642 los estados juntos...
+C 0x4647 ...todos a 0: sin jefes, no hay salida
+C 0x464B 0xE05D
+C 0x4651 0xE05F...
+C 0x4653 ...a 0xE05E
+C 0x4656 0xE060, una salida menos
+C 0x4657 aun no
+C 0x4659 otra vez 9
+C 0x465C 0xE05F
+C 0x465F ya en 4: se queda
+C 0x4661 un segundo menos
+C 0x4665 un segundo menos
+C 0x4666 aun no
+C 0x4669 0xE062
+C 0x466F la 5 o mas?
+C 0x4673 5
+C 0x4674 la 7 o mas?
+C 0x4678 6
+C 0x4679 los permitidos...
+C 0x467B ...ya en el tope
+C 0x467C uno mas
+C 0x4682 sin salida en marcha
+C 0x4684 un cuadro menos
+C 0x468A no toca
+C 0x468E 0xE049 = 1
+C 0x4694 la oleada...
+C 0x4699 ...hasta 7...
+C 0x469E ...+ 1 contadores
+C 0x469F su bandera
+C 0x46A1 alta
+C 0x46A3 el siguiente par
+C 0x46A7 ninguna
+C 0x46AE la salida en marcha: nada
+C 0x46B2 0xE066
+C 0x46B7 la lista acabada
+C 0x46BD DE = el bloque
+C 0x46C1 muerto?
+C 0x46CA uno menos en la lista
+C 0x46D0 28 o mas
+C 0x46D2 C = 1
+C 0x46D5 10 o mas
+C 0x46D7 C = 2
+C 0x46DA 0xE05E = 1 segundo
+C 0x46DF 0xE05F = 4
+C 0x46E2 C a 0xE068
+C 0x46E6 el siguiente de la lista
+C 0x46EA 0xE063 = 1
+C 0x46EF el siguiente bloque...
+C 0x46F2 ...su estado
+C 0x46F4 muerto: se salta
+C 0x46F8 en la formacion: sale
+C 0x46FB llego al tope: nada
+C 0x46FC el resto de la lista
+C 0x46FE ninguno puede salir
+C 0x4701 al bloque
+C 0x4706 B = 8 registros, C = desde R0
+C 0x470A el valor
+C 0x470E WRTVDP
+C 0x470F el siguiente
+C 0x4716 al tampon 0xE000
+C 0x4719 0x300 bytes: 96 caracteres
+C 0x4721 1 KB...
+C 0x4727 ...a cero
+C 0x472E las letras
+C 0x4731 8 letras
+C 0x4733 el caracter
+C 0x4736 HL = la letra
+C 0x4739 x 8...
+C 0x4741 ...+ la fuente
+C 0x4742 DE = su dibujo, HL = el sitio en 0xE400
+C 0x4747 media fila: 2 caracteres de 4 lineas
+C 0x474A 4 caracteres mas alla (32 bytes)...
+C 0x474E ...la otra media
+C 0x4751 la fila siguiente: 4 lineas mas abajo
+C 0x4756 las 8 lineas de la letra (4 x 2)
+C 0x4759 4 caracteres a la derecha
+C 0x475F las 8 letras
+C 0x4764 el primer tercio de patrones
+C 0x4767 256 caracteres
+C 0x4770 el segundo
+C 0x477C el tercero
+C 0x478B (el byte que se arrastra con LDIR)
+C 0x47E5 la tabla de colores, tercio 1
+C 0x47F1 desde el caracter 0x0A...
+C 0x47F4 ...30 caracteres...
+C 0x47F7 ...azul claro
+C 0x47FE tercio 2
+C 0x4812 blanco
+C 0x4817 tercio 3
+C 0x4823 los 6 de 0x4F1A
+C 0x4829 a 0xE000
+C 0x482E sus giros desde 0xE0C0
+C 0x483A 256 bytes, 8 dibujos
+C 0x4842 a 0xE400
+C 0x4848 6 dibujos
+C 0x484D desde 0xE4C0
+C 0x4859 8 dibujos
+C 0x4861 la tabla de dibujos de sprite
+C 0x4864 64 dibujos de 32 bytes
+C 0x486A hecho
+C 0x486B 0x18 vueltas (las ultimas pasan de largo: se pisan luego con 0x4E1A y 0x509A)
+C 0x4872 HL = +0x10 (arriba a la derecha)
+C 0x4884 +8 = abajo a la izquierda
+C 0x4891 el dibujo siguiente
+C 0x4893 los 24
+C 0x4896 8 bytes
+C 0x4898 el byte de origen
+C 0x489A cada bit, a una linea distinta del destino
+C 0x489E entra por la izquierda de esa linea
+C 0x48A0 la linea siguiente
+C 0x48A4 los 8 bytes
+C 0x48A7 hecho
+C 0x48B1 el byte de la fuente
+C 0x48B5 en C, para ir sacando bits
+C 0x48B8 bit a 0: nada
+C 0x48BA a 1: la mitad izquierda
+C 0x48C0 bit a 0: nada
+C 0x48C2 a 1: la derecha
+C 0x48C7 la linea copiada tres veces debajo
+C 0x48CD 4 lineas + 5 = el caracter de al lado (8 bytes mas alla)
+C 0x48D1 los 4 pares
+C 0x48D4 hecho
+C 0x48DD en pausa o en el titulo...
+C 0x48E1 ...ninguna fila
+C 0x48E5 la siguiente...
+C 0x48E8 ...de 0 a 5
+C 0x48EA vuelta a la 0
+C 0x48EB se guarda
+C 0x48EF la tabla de rutinas
+C 0x48F7 la rutina...
+C 0x48FB ...y alla
+C 0x4908 alguien toco el borde?
+C 0x490C no: nada
+C 0x490E se gasta
+C 0x4911 el paso...
+C 0x4914 ...cambiado de signo
+C 0x4919 hecho
+C 0x491D el tampon de dos filas
+C 0x4920 64 bytes
+C 0x4928 los jefes: 4, caracteres 0x30
+C 0x4931 la fila 0
+C 0x4934 25 columnas: la derecha es el marcador
+C 0x493A la otra fila del tampon...
+C 0x493D ...a la fila 1
+C 0x4949 al tampon
+C 0x4951 6 rojos, caracteres 0x34
+C 0x495D fila 2
+C 0x4969 fila 3
+C 0x4972 su fondo
+C 0x497D 8 morados, caracteres 0x38
+C 0x4989 fila 4
+C 0x4995 fila 5
+C 0x499E su fondo
+C 0x49A9 10 verdes, caracteres 0x3C
+C 0x49B5 fila 6
+C 0x49C1 fila 7
+C 0x49CA su fondo
+C 0x49D5 10 verdes
+C 0x49E1 fila 8
+C 0x49ED fila 9
+C 0x49F6 su fondo
+C 0x4A01 10 verdes
+C 0x4A0D fila 10
+C 0x4A19 fila 11
+C 0x4A2A + el paso (+1 o -1)
+C 0x4A2F x 8: el borde izquierdo
+C 0x4A31 x 0xB8: el derecho
+C 0x4A35 0xE046: hay que dar la vuelta
+C 0x4A38 E = la x
+C 0x4A3C no esta (vuela o explota): no se pinta
+C 0x4A3F DE = el bloque
+C 0x4A40 el tampon
+C 0x4A45 / 8
+C 0x4A4A + el tampon
+C 0x4A50 arriba a la izquierda...
+C 0x4A53 ...arriba a la derecha
+C 0x4A55 la fila de abajo del tampon (+0x20, el +1 ya va)
+C 0x4A5E abajo a la izquierda...
+C 0x4A61 ...abajo a la derecha
+C 0x4A62 HL = el bloque otra vez
+C 0x4A63 el bloque siguiente
+C 0x4A67 los B
+C 0x4A6D un paso
+C 0x4A6F la mitad...
+C 0x4A70 ...de 0 a 31
+C 0x4A72 en la tira
+C 0x4A7E 32 bytes: 4 caracteres
+C 0x4A84 la misma ventana...
+C 0x4A86 ...al tercio 2
+C 0x4A90 al tercio 3
+C 0x4A99 hecho
+C 0x519E sin respiro
+C 0x51A0 uno menos
+C 0x51A7 48 enemigos
+C 0x51AA la tabla de rutinas
+C 0x51AD el estado (par, hasta 0x1E)
+C 0x51B4 la rutina, a DE
+C 0x51BA el bloque se guarda
+C 0x51BE y se recupera
+C 0x51BF el siguiente
+C 0x51C3 los 48
+C 0x51C7 el bloque de la bala
+C 0x51CC la siguiente
+C 0x51D0 las 8
+C 0x51D2 hecho
+C 0x51D3 a DE; el `ret` de la rutina vuelve a 0x51BE
+C 0x51F7 D = la x de su sitio
+C 0x51F9 A = su fila
+C 0x51FA +5
+C 0x51FF C = lo que falta
+C 0x5200 E = la y
+C 0x5204 al principio del bloque
+C 0x5208 en la formacion
+C 0x520D uno menos fuera
+C 0x5211 quedan otros fuera
+C 0x5214 0xE08F = 1
+C 0x5219 0xD0?
+C 0x521D 0xD1
+C 0x521F se guarda
+C 0x5224 +9 = la x de su sitio: baja en vertical
+C 0x5229 20 o mas: aun lejos
+C 0x522D +0x12
+C 0x5230 el giro
+C 0x5232 sin giro: nada
+C 0x5234 + la postura (+0x13)
+C 0x5237 al llegar a 24...
+C 0x5239 ...vuelve a 0
+C 0x523B la postura nueva
+C 0x523E C = x 4
+C 0x5243 +0x0B...
+C 0x5244 ...el bit del jefe...
+C 0x5246 ...con el dibujo nuevo
+C 0x5248 hecho
+C 0x5250 su numero
+C 0x5251 < 0x1F: verde
+C 0x5257 < 0x27: morado
+C 0x525D < 0x2D: rojo
+C 0x5262 si no, jefe
+C 0x526E 8 o mas: volando
+C 0x5270 no: nada
+C 0x5272 +1: la x
+C 0x5275 redondeada a la columna
+C 0x5278 +2: la fila
+C 0x527C menos la fila
+C 0x527D a menos de 6?
+C 0x527F no: nada
+C 0x5283 la x del misil menos la del enemigo...
+C 0x5284 ...+5...
+C 0x5286 ...entre 0 y 10?
+C 0x5288 no: nada
+C 0x528F un vivo menos
+C 0x5295 el misil gastado
+C 0x5298 al estado
+C 0x529C +1
+C 0x529E la columna...
+C 0x52A2 ...a E
+C 0x52A4 D = la fila
+C 0x52A6 +5...
+C 0x52A9 ...= la y
+C 0x52AA +9...
+C 0x52AD ...= la x
+C 0x52BA al principio del bloque
+C 0x52BF la columna...
+C 0x52C6 ...en C
+C 0x52C8 L = la fila
+C 0x52C9 la y en puntos x 4 = la fila de caracteres x 32
+C 0x52CD | la columna
+C 0x52D0 se guardan
+C 0x52D5 + 0x3800: la tabla de nombres
+C 0x52DA el fondo en ese sitio
+C 0x52DE 2 caracteres
+C 0x52E3 el sitio otra vez
+C 0x52E7 +0x20: la fila de abajo
+C 0x52EC el fondo
+C 0x52F0 2 caracteres
+C 0x52F5 hecho
+C 0x52F8 +0x0E
+C 0x52FB un cuadro menos
+C 0x52FC aun no
+C 0x52FD 6 cuadros mas
+C 0x5302 +0x0B
+C 0x5303 el dibujo siguiente (+4)
+C 0x5305 se guarda
+C 0x5307 al principio del bloque
+C 0x530B el hueco libre
+C 0x530F DE = +0x1B
+C 0x5311 los puntos que ensenar
+C 0x5313 ninguno: acabado
+C 0x5315 +0x0B
+C 0x5319 el dibujo de los puntos
+C 0x531B +0x1B a 0
+C 0x531F 0x78 = 120
+C 0x5322 al principio del bloque
+C 0x5327 hecho
+C 0x5329 +0x0E
+C 0x532C un cuadro menos
+C 0x532D aun no
+C 0x532F al principio del bloque
+C 0x5332 el hueco libre
+C 0x5334 hecho
+C 0x5336 0xE08F = 0
+C 0x533A 0xE08C = 1
+C 0x5341 0xE097 + 1
+C 0x5346 +1
+C 0x5348 la columna redondeada
+C 0x534C +2
+C 0x5352 +3
+C 0x5355 +4
+C 0x5357 +5 = C, la fila
+C 0x535B +7
+C 0x5360 la velocidad en x alta
+C 0x5362 +8: la baja
+C 0x5366 +0x0A
+C 0x5369 +0x0D
+C 0x5374 +0x0D: las balas
+C 0x5378 +0x0F
+C 0x537D la fila redondeada (8 en 8)
+C 0x537F L = la fila
+C 0x5381 borra sus 4 caracteres
+C 0x5387 C = la velocidad en y (alta)
+C 0x538A +5..+6
+C 0x538E HL = +5
+C 0x5390 la parte alta, con el acarreo
+C 0x5392 E = la y
+C 0x5395 C = la velocidad en x, alta
+C 0x5397 la baja
+C 0x539A + la parte baja de la x (+0x0A)
+C 0x539C HL = +9
+C 0x539E la x, con el acarreo
+C 0x53A1 se salio por la izquierda
+C 0x53A5 dentro
+C 0x53A7 tope a la derecha
+C 0x53AC tope a la izquierda
+C 0x53AD la x nueva
+C 0x53AE D = la x
+C 0x53B2 +0x0E
+C 0x53B8 aun no
+C 0x53BB +0x0F
+C 0x53BD la 12?
+C 0x53BF si: a picar
+C 0x53C3 + el giro (+0x10)
+C 0x53C4 HL = +0x0F
+C 0x53C5 por debajo de 0: +24
+C 0x53C8 24 o mas: -24
+C 0x53D3 la postura nueva
+C 0x53D8 x 4
+C 0x53DB +0x0B, el bit del jefe...
+C 0x53DE ...con la postura
+C 0x53E5 DE = +3
+C 0x53E7 la tabla de velocidades
+C 0x53EA C = la postura x 4 (B se guarda)
+C 0x53ED la entrada
+C 0x53EF la velocidad en y: baja...
+C 0x53F1 ...alta
+C 0x53F3 +3: la alta
+C 0x53F6 +4: la baja
+C 0x53FA +8
+C 0x53FB la velocidad en x, baja: a +8
+C 0x53FF la alta, a +7
+C 0x5401 hecho
+C 0x5403 al principio del bloque
+C 0x5408 +0x16
+C 0x5410 menos de 0x3C: 0x3C
+C 0x5414 mas de 0x7C: 0x7C
+C 0x5420 la nave a la derecha
+C 0x5422 a la izquierda: C = -0x10
+C 0x5425 mitad + C
+C 0x5426 negativo
+C 0x542B menos de 0x20: 0x20
+C 0x542F hasta 0x50
+C 0x5431 tope 0x50
+C 0x5438 mas alla de -0x20: -0x20
+C 0x543C hasta -0x50
+C 0x543E tope -0x50
+C 0x5443 -0x20
+C 0x5448 0x20
+C 0x544B + la x del enemigo
+C 0x544D +0x16 = el destino
+C 0x545D destino + desvio: el punto mas lejano de la curva
+C 0x545E dentro de la pantalla?
+C 0x5460 si: hecho
+C 0x5461 por la derecha...
+C 0x5465 ...lo que se pasa
+C 0x546A menos el desvio
+C 0x546B +0x12
+C 0x546C el destino...
+C 0x546D ...corrido
+C 0x5472 +0x16
+C 0x5473 hecho
+C 0x5475 +0x11
+C 0x5478 C = la fuerza
+C 0x547A +0x12
+C 0x547E cambiado de signo
+C 0x5480 D = -apartado
+C 0x5484 +0x11 otra vez
+C 0x5487 C = la fuerza
+C 0x5488 +0x12
+C 0x5489 D = la velocidad de antes (+0x14)
+C 0x548E C = el apartado; +0x12...
+C 0x5492 ...+0x16: el destino
+C 0x5493 + la curva
+C 0x5494 D = la x
+C 0x5496 al principio del bloque
+C 0x5498 +9
+C 0x549C +5
+C 0x54A0 E = la y
+C 0x54A4 no
+C 0x54A6 0xD1
+C 0x54A8 se guarda
+C 0x54AA +0x0D
+C 0x54B1 abajo del todo?
+C 0x54B3 si
+C 0x54B9 C = los vivos
+C 0x54BA los permitidos
+C 0x54BD menos que los vivos...
+C 0x54BE ...nada especial
+C 0x54C1 en la y 0x60?
+C 0x54C6 la x entre 0x30...
+C 0x54CA ...y 0x87?
+C 0x54CF al principio del bloque
+C 0x54D2 estado 6
+C 0x54D4 +0x0E
+C 0x54D7 3 cuadros
+C 0x54DA la postura 12
+C 0x54DC +0x0F
+C 0x54DD y gira con el giro de siempre
+C 0x54E1 0: sin balas
+C 0x54E9 balas de mas
+C 0x54ED un cuadro menos
+C 0x54EE aun no
+C 0x54EF otra vez 8
+C 0x54F1 +0x0B
+C 0x54F7 - la x del enemigo
+C 0x54F8 D = la distancia
+C 0x54F9 a la derecha: apunta y vuelve
+C 0x54FD D positivo
+C 0x54FE la postura como si fuera a la derecha
+C 0x5501 el dibujo...
+C 0x5502 ...sin el bit del jefe
+C 0x5504 0 (arriba): igual
+C 0x5506 0x60 - dibujo: el angulo reflejado
+C 0x550A el bit del jefe...
+C 0x550D ...con el nuevo
+C 0x550F hecho
+C 0x5511 +0x18
+C 0x5517 +0x18
+C 0x5519 A = la distancia en y
+C 0x551F la mitad (C)...
+C 0x5522 ...y el cuarto (E)
+C 0x5525 3/4 de la distancia en y
+C 0x5526 la x pasa de 3/4: postura 0x24
+C 0x552B 1/8
+C 0x552D la x no llega a 1/8: 0x30
+C 0x5531 1/16
+C 0x5533 -1/16...
+C 0x5535 ...+1/2 = 7/16
+C 0x5536 la x pasa de 7/16: 0x28
+C 0x5541 E = la distancia en y
+C 0x5542 la x...
+C 0x5543 ...mitad (C)
+C 0x5546 ...cuarto (D)
+C 0x5549 3/4 de la x
+C 0x554A la y no llega: 0x24
+C 0x554F 1/8 de la x
+C 0x5552 la y pasa de 1/8: 0x18
+C 0x5559 7/16 de la x
+C 0x555B la y pasa: 0x20
+C 0x555E si no: 0x1C
+C 0x5588 la distancia en y, positiva
+C 0x558A la x mayor que la y: 0x55C9
+C 0x558D la mitad
+C 0x5590 el cuarto
+C 0x5593 3/4
+C 0x5594 la x pasa: 0x0C
+C 0x5599 1/8
+C 0x559C la x no llega: 0x00
+C 0x55A3 7/16
+C 0x55A4 la x pasa: 0x08
+C 0x55A8 si no: 0x04
+C 0x55C9 E = la y
+C 0x55CB la x: mitad...
+C 0x55CE ...cuarto
+C 0x55D1 3/4
+C 0x55D2 la y no llega: 0x0C
+C 0x55D7 1/8
+C 0x55DA la y pasa: 0x18
+C 0x55E1 7/16
+C 0x55E2 la y pasa: 0x10
+C 0x55EE 0x2D o mas
+C 0x55F0 no es jefe: a la formacion
+C 0x55F5 en juego?
+C 0x55F7 no
+C 0x55FC C = los vivos
+C 0x55FD los permitidos...
+C 0x5600 ...menos que los vivos?
+C 0x5601 si: a la formacion
+C 0x5606 +0x0D
+C 0x5607 y sigue picando desde arriba
+C 0x560B al principio del bloque
+C 0x560E C = el estado que tenia
+C 0x560F estado 0x0A
+C 0x5613 +0x0B
+C 0x5614 el bit del jefe...
+C 0x5617 ...con 0x30
+C 0x5619 se guarda
+C 0x561B picando (8)?
+C 0x561D no: hecho
+C 0x561F jefe?
+C 0x5621 no: hecho
+C 0x5626 permitidos...
+C 0x5629 ...menos que los vivos?
+C 0x562A si: hecho
+C 0x562C un vivo menos
+C 0x5631 al principio del bloque
+C 0x5639 + 1
+C 0x5640 uno menos fuera
+C 0x5641 quedan
+C 0x5644 0xE08F = 1
+C 0x5647 hecho
+C 0x5649 la parte baja (HL+1)
+C 0x564D negativo: resta
+C 0x564F suma...
+C 0x5650 ...sin acarreo...
+C 0x5652 ...con acarreo, la alta + 1
+C 0x5653 C veces
+C 0x5657 la baja
+C 0x5659 hecho
+C 0x565A suma un negativo...
+C 0x565B ...con acarreo: no pasa nada...
+C 0x565D ...sin el, la alta - 1
+C 0x565E C veces
+C 0x5662 la baja
+C 0x5664 hecho
+C 0x5665 C = 0xE068
+C 0x5667 a 0x3A
+C 0x566C con 1, solo esa
+C 0x566E a 0x26
+C 0x5673 con 2, dos
+C 0x5675 a 0x12 (nunca con 0xE068 <= 2)
+C 0x567A hecho
+C 0x567C la y 0x4E
+C 0x5680 la y 0x62
+C 0x5684 la oleada 1...
+C 0x5688 ...solo esas dos
+C 0x5689 la 0x76, desde la 2
+C 0x568C otra altura: nada
+C 0x568E respiro tras cazar a un jefe...
+C 0x5692 ...sin balas
+C 0x5698 B = lo que falta en y
+C 0x569E A = la x de la nave - la del enemigo
+C 0x569F a la derecha
+C 0x56A1 a la izquierda: C = -1...
+C 0x56A3 ...y A positivo
+C 0x56A5 se guarda todo
+C 0x56AC 8 huecos
+C 0x56AE de 0x20
+C 0x56B1 el estado
+C 0x56B3 libre
+C 0x56B5 el siguiente
+C 0x56B6 los 8
+C 0x544F +0x15 = 0
+C 0x5452 +0x14 = 0
+C 0x5455 +0x13 = 0
+C 0x56BD los 8 ocupados: sin bala
+C 0x56C3 +3
+C 0x56C8 +4
+C 0x56CA +5 = la y del enemigo
+C 0x56CE la y que falta...
+C 0x56CF ...mitad...
+C 0x56D3 ...cuarto...
+C 0x56D6 ...3/4
+C 0x56D7 la x no pasa de ahi...
+C 0x56DA ...o se recorta
+C 0x56E8 todo recuperado
+C 0x56EA hecho
+C 0x5750 +3
+C 0x5754 +4: D = lo que faltaba en y al disparar
+C 0x5756 +5
+C 0x575E al principio del bloque
+C 0x5762 el hueco libre
+C 0x5764 hecho
+C 0x5765 E = la y
+C 0x5766 +7: el paso en x
+C 0x576B dos pasos: la bala va el doble de rapido en x que en y
+C 0x5771 no esta en juego
+C 0x5775 por encima: nada
+C 0x5778 por debajo: nada
+C 0x577B +9
+C 0x5780 la x de la nave menos la de la bala...
+C 0x5781 ...+5...
+C 0x5783 ...entre 0 y 10?
+C 0x5785 no: nada
+C 0x5789 al principio del bloque
+C 0x57A1 hecho
+C 0x57A2 +7: el paso
+C 0x57A3 +8: el resto
+C 0x57A4 se suman
+C 0x57A5 se pasa de 255...
+C 0x57A7 ...o de lo que faltaba en y: avanza
+C 0x57AA no: el resto, y nada mas
+C 0x57AC hecho
+C 0x57AD el resto menos lo que faltaba
+C 0x57AF +9
+C 0x57B0 la x...
+C 0x57B1 ...un punto en su sentido
+C 0x57B3 fuera por un lado?
+C 0x57B5 no
+C 0x57B7 HL otra vez en +7
+C 0x57B9 hecho
+C 0x57BA se tira la vuelta a 0x576B/0x576E...
+C 0x57BB ...y la bala se apaga
+C 0x57C1 en juego?
+C 0x57C3 no: a por el misil
+C 0x57C7 por encima de la nave?
+C 0x57CC por debajo?
+C 0x57D4 la x de la nave menos la del enemigo...
+C 0x57D5 ...+6...
+C 0x57D7 ...entre 0 y 12?
+C 0x57D9 no: a por el misil
+C 0x57DE estado 8
+C 0x57E1 2 cuadros por dibujo
+C 0x57E3 +0x0E
+C 0x57E6 dibujo 0x68 y color 15...
+C 0x57E9 ...a +0x0B/+0x0C
+C 0x57ED el sonido de la explosion
+C 0x57EF 0xE087 = 1
+C 0x57F2 y el enemigo, como si le diera el misil
+C 0x57F8 en la nave: no hay misil volando
+C 0x57FA nada
+C 0x57FE la y del misil menos la del enemigo
+C 0x57FF entre 0 y 5?
+C 0x5801 no: nada
+C 0x5805 la x del misil menos la del enemigo...
+C 0x5806 ...+6...
+C 0x5808 ...entre 0 y 12?
+C 0x580A no: nada
+C 0x580D 0xE220 = 0x0A
+C 0x5811 al principio del bloque
+C 0x5817 IX = el bloque
+C 0x581A +0x0B
+C 0x581F +0x0C
+C 0x5822 +0x0E
+C 0x5829 un vivo menos
+C 0x582D uno menos fuera
+C 0x582E quedan
+C 0x5832 0xE08F = 1
+C 0x5837 0xE080 = 1
+C 0x583C su numero
+C 0x583D verde: 3 (60)
+C 0x5843 morado: 4 (80)
+C 0x5849 rojo: 5 (100)
+C 0x5850 D = el dibujo 0xE8
+C 0x5855 el bloque del escolta 1
+C 0x585E el del escolta 2
+C 0x586C 0xE080 = 10
+C 0x5871 0xE090
+C 0x5874 a sumar los puntos
+C 0x5877 su estado
+C 0x5879 0: muerto antes
+C 0x587D 0x0C: el "sin escolta"
+C 0x5881 vivo: nada
+C 0x5882 un dibujo de puntos mas (4 x 4 bytes)...
+C 0x5886 ...y un escalon mas
+C 0x5887 hecho
+C 0x5889 9 o mas?
+C 0x588B no: hecho
+C 0x588C un dibujo de puntos menos...
+C 0x5890 ...y un escalon menos
+C 0x5891 hecho
+C 0x5896 sonando: la nave quieta
+C 0x589A el estado
+C 0x589D 6 u 8
+C 0x58A1 0: nada
+C 0x58A4 +5
+C 0x58AF +0x0B
+C 0x58B3 +0x0C
+C 0x58B6 hecho
+C 0x58B9 8: explotando
+C 0x58C4 no: nada
+C 0x58C6 un punto a la derecha...
+C 0x58C8 ...salvo en 0xB9
+C 0x58CC se guarda
+C 0x58CF no: nada
+C 0x58D1 la x...
+C 0x58D3 ...ya en 0: nada
+C 0x58D5 un punto a la izquierda
+C 0x58DA los bits a 0 son lo apretado...
+C 0x58DB ...a 1
+C 0x58DD ninguno: suelto
+C 0x58E0 la cuenta...
+C 0x58E1 ...solo cuando vale 0, 0x20, 0x40...
+C 0x58E3 ...el resto, nada
+C 0x58E7 en la nave?
+C 0x58E9 no: ya hay uno volando
+C 0x58EC 0xE220 = 8
+C 0x58F1 0xE084 = 1
+C 0x58F4 hecho
+C 0x58F7 hecho
+C 0x58FB un cuadro menos
+C 0x58FC aun no
+C 0x58FD 6 cuadros mas
+C 0x5902 +0x0B
+C 0x5903 el dibujo siguiente
+C 0x5905 se guarda
+C 0x5907 el hueco de la nave, libre
+C 0x590B hecho
+C 0x590E 0x8F: los pines de salida altos y el puerto 1 elegido
+C 0x5910 WRTPSG
+C 0x5915 RDPSG
+C 0x591A E = el resultado
+C 0x591D SNSMAT
+C 0x5922 no
+C 0x5928 no
+C 0x592D no
+C 0x5933 SNSMAT
+C 0x5937 no
+C 0x593D no
+C 0x593E boton A
+C 0x5940 hecho
+C 0x5947 0xE220 = 8: volando
+C 0x594C 6: en la nave
+C 0x5951 dibujo 0x64 y color 11...
+C 0x5954 ...a +0x0B/+0x0C
+C 0x595A la nave en juego?
+C 0x595E no
+C 0x5962 +5: la y
+C 0x5968 +9: la x
+C 0x596B hecho
+C 0x5971 se guarda
+C 0x5976 no: sigue
+C 0x5979 tampoco
+C 0x597A gastado... (y 0x5941 lo vuelve a poner en la nave)
+C 0x597C hecho
+C 0x5981 IX = el jefe
+C 0x598A a +0x1C
+C 0x5990 su bloque
+C 0x5993 sale
+C 0x5999 su bloque
+C 0x599C su estado
+C 0x599D 0x0C: no hay segundo escolta
+C 0x599F nada
+C 0x59A0 +0x10
+C 0x59A4 el giro del jefe
+C 0x59A7 al escolta
+C 0x59A9 al principio del bloque
+C 0x59AC y sale
+C 0x59B0 IX = el jefe
+C 0x59B5 C = la velocidad en y, alta
+C 0x59B7 la baja...
+C 0x59BA ...+ la parte baja de la y (+6)
+C 0x59BC HL = +5
+C 0x59BE la alta con el acarreo
+C 0x59BF se guarda
+C 0x59C0 E = la y
+C 0x59C3 C = la velocidad en x, alta
+C 0x59C5 la baja...
+C 0x59C8 ...+ la parte baja de la x (+0x0A)
+C 0x59CA HL = +9
+C 0x59CC la alta con el acarreo
+C 0x59CF se salio por la izquierda
+C 0x59D3 dentro
+C 0x59D5 tope a la derecha
+C 0x59DA tope a la izquierda
+C 0x59DB la x nueva
+C 0x59DC D = la x
+C 0x59E0 +0x0E
+C 0x59E6 aun no
+C 0x59E7 otra vez 3
+C 0x59E9 +0x0F
+C 0x59ED si
+C 0x59F0 +0x10
+C 0x59F1 la postura + el giro
+C 0x59F2 HL = +0x0F
+C 0x59F3 por debajo de 0
+C 0x59F6 24 o mas
+C 0x59F8 no: vale
+C 0x59FA -24
+C 0x59FF +24
+C 0x5A01 la postura nueva
+C 0x5A02 +0x0B
+C 0x5A06 x 4
+C 0x5A09 el bit 7 del dibujo...
+C 0x5A0C ...con la postura
+C 0x5A0D se guarda
+C 0x5A0E al principio del bloque...
+C 0x5A11 ...+3
+C 0x5A15 la tabla de velocidades
+C 0x5A18 C = la postura x 4 (B se guarda)
+C 0x5A1B la entrada
+C 0x5A1D la velocidad en y, baja...
+C 0x5A1F ...alta
+C 0x5A21 +3 = la alta
+C 0x5A24 +4 = la baja
+C 0x5A29 la velocidad en x, baja: +8
+C 0x5A2D la alta: +7
+C 0x5A2F hecho
+C 0x5A31 al principio del bloque
+C 0x5A36 +0x16
+C 0x5A3B la x de la nave...
+C 0x5A40 ...menos de 0x40: 0x40
+C 0x5A44 ...hasta 0x78
+C 0x5A46 tope 0x78
+C 0x5A4B 0x40
+C 0x5A4E a la derecha
+C 0x5A50 a la izquierda: -0x10
+C 0x5A52 la mitad...
+C 0x5A53 ...+ C
+C 0x5A54 negativo
+C 0x5A59 menos de 0x20: 0x20
+C 0x5A5D hasta 0x50
+C 0x5A5F tope 0x50
+C 0x5A64 mas alla de -0x20...
+C 0x5A66 ...-0x20
+C 0x5A68 hasta -0x50
+C 0x5A6C tope -0x50
+C 0x5A71 -0x20
+C 0x5A73 a guardar
+C 0x5A76 0x20
+C 0x5A78 C = el desvio
+C 0x5A79 + la x
+C 0x5A7B +0x16 = el destino
+C 0x5A7D +0x15 = 0
+C 0x5A80 +0x14 = 0
+C 0x5A83 +0x13 = 0
+C 0x5A86 el desvio...
+C 0x5A87 ...cambiado de signo...
+C 0x5A89 ...a +0x12
+C 0x5A8B destino + desvio
+C 0x5A8C - 0x10
+C 0x5A8E dentro?
+C 0x5A90 si
+C 0x5A93 por la derecha...
+C 0x5A97 ...lo que se pasa
+C 0x5A99 la mitad
+C 0x5A9C - el desvio
+C 0x5A9D +0x12
+C 0x5A9E el destino...
+C 0x5A9F ...corrido
+C 0x5AA4 +0x16
+C 0x5AA8 el escolta 1
+C 0x5AAB copia
+C 0x5AB1 el escolta 2
+C 0x5AB5 0: muerto
+C 0x5AB6 nada
+C 0x5AB9 el "sin escolta"
+C 0x5ABC explotando
+C 0x5ABF IY = el escolta
+C 0x5AC5 +0x11
+C 0x5ACB +0x12
+C 0x5AD1 +0x13
+C 0x5AD7 +0x14
+C 0x5ADD +0x15
+C 0x5AE3 su x menos el apartado
+C 0x5AE9 hecho
+C 0x5AED fila 0, columna 25
+C 0x5AF0 3 letras
+C 0x5AF9 fila 1, columna 26
+C 0x5AFC 5 letras
+C 0x5B05 fila 3, columna 25
+C 0x5B11 a cifras
+C 0x5B17 fila 2, columna 25
+C 0x5B1A 6 cifras
+C 0x5B23 a cifras
+C 0x5B29 fila 4, columna 25
+C 0x5B2F 6 cifras
+C 0x5B33 todo guardado
+C 0x5B37 la tabla
+C 0x5B3B BCD
+C 0x5B3F se suma...
+C 0x5B40 ...en decimal
+C 0x5B41 se guarda
+C 0x5B42 sin acarreo: hecho
+C 0x5B46 + 1...
+C 0x5B49 ...en decimal
+C 0x5B4B sin acarreo: hecho
+C 0x5B51 + 1
+C 0x5B57 a cifras
+C 0x5B5D fila 4, columna 25
+C 0x5B69 ya dada
+C 0x5B70 los miles: 5 o mas?
+C 0x5B72 no
+C 0x5B76 0xE070 = 1
+C 0x5B7C una nave mas
+C 0x5B80 las de reserva (todas menos la que juega)
+C 0x5B86 0xE08A = 1
+C 0x5B8C el record
+C 0x5B8F 3 bytes
+C 0x5B91 puntos...
+C 0x5B92 ...contra el record
+C 0x5B93 menor: hecho
+C 0x5B95 mayor: se copia
+C 0x5B97 igual: el byte siguiente
+C 0x5B99 los 3
+C 0x5B9B igual del todo: nada
+C 0x5B9F ...y los que quedan
+C 0x5BA2 los que quedan
+C 0x5BA7 a cifras
+C 0x5BAD fila 2, columna 25
+C 0x5BB6 todo recuperado
+C 0x5BB9 hecho
+C 0x5BC2 no es 0
+C 0x5BC5 blanco (o 0 si ya hubo cifras)...
+C 0x5BC7 ...dos veces
+C 0x5BC9 el byte siguiente
+C 0x5BCA los 3
+C 0x5BCD 0...
+C 0x5BCF ...0: "00"
+C 0x5BD0 hecho
+C 0x5BD7 no es 0
+C 0x5BD9 0 a la izquierda: C (blanco)
+C 0x5BDA se guarda
+C 0x5BDF se guarda
+C 0x5BE1 el byte siguiente
+C 0x5BE3 C = 0: los ceros se ven
+C 0x5BE5 los 3
+C 0x5BE8 el 0 final
+C 0x5BE9 hecho
+C 0x5BED de 0 a 3
+C 0x5BEF ninguna
+C 0x5BF1 dos bytes atras por nave
+C 0x5BF4 las A
+C 0x5BF7 fila 6, columna 25
+C 0x5BFA 6 caracteres
+C 0x5C01 +12 bytes
+C 0x5C05 fila 7
+C 0x5C08 6 caracteres
+C 0x5C0A y LDIRVM vuelve
+C 0x5C32 10 o mas?
+C 0x5C3A C = 6 columnas
+C 0x5C3C B = las banderas
+C 0x5C3F menos de 5: solo pequenas
+C 0x5C41 5 menos
+C 0x5C44 la grande: 0x4A...
+C 0x5C49 ...y 0x4C
+C 0x5C4F ninguna mas
+C 0x5C50 hecho
+C 0x5C52 la pequena: 0x48/0x49
+C 0x5C57 las B
+C 0x5C5A no sobra sitio
+C 0x5C5B hecho
+C 0x5C5C B = lo que sobra
+C 0x5C5D un blanco
+C 0x5C60 los que sobran
+C 0x5C62 hecho
+C 0x5C65 -10...
+C 0x5C67 ...hasta pasarse
+C 0x5C69 una decena mas
+C 0x5C6A otra
+C 0x5C6C las unidades
+C 0x5C6F la fila de encima (0x3A99)
+C 0x5C72 6 columnas
+C 0x5C74 la de las decenas: 0x4E...
+C 0x5C79 ...y 0x4C
+C 0x5C7F queda sitio
+C 0x5C86 6 columnas
+C 0x5C88 las B decenas
+C 0x5C8B fila llena: nada
+C 0x5C8F B = lo que sobra
+C 0x5C90 un blanco
+C 0x5C93 los que sobran
+C 0x5C96 y las unidades
+C 0x5C99 se guardan
+C 0x5C9B WRTVRM: arriba
+C 0x5C9E la fila de abajo
+C 0x5CA3 el caracter siguiente
+C 0x5CA4 WRTVRM: abajo
+C 0x5CA7 arriba otra vez...
+C 0x5CA8 ...una columna a la derecha
+C 0x5CAB recuperados
+C 0x5CAC un sitio menos
+C 0x5CAD hecho
+C 0x5CAF el blanco
+C 0x5CB1 WRTVRM: arriba
+C 0x5CB4 la fila de abajo
+C 0x5CBA WRTVRM: abajo
+C 0x5CBD arriba otra vez...
+C 0x5CBE ...una columna a la derecha
+C 0x5CC2 hecho
+C 0x5CC6 a 0xE09E
+C 0x5CC9 14 registros
+C 0x5CDE los 14 registros a silencio
+C 0x5CEC sin juego...
+C 0x5CED ...nada mas
+C 0x5CF2 R1
+C 0x5CF5 R1 = 0 + 1
+C 0x5CF6 el paso...
+C 0x5CF7 ...+ 1...
+C 0x5CF8 ...de 0 a 31
+C 0x5CFA se guarda
+C 0x5CFE R0
+C 0x5CFF se guarda
+C 0x5D02 R8
+C 0x5D1D desde R0
+C 0x5D1E 12 registros
+C 0x5D20 el valor
+C 0x5D22 WRTPSG
+C 0x5D25 el siguiente
+C 0x5D29 R12 a 0...
+C 0x5D2A ...nada
+C 0x5D2B E = R12
+C 0x5D2C A = 12
+C 0x5D2E WRTPSG
+C 0x5D32 E = R13
+C 0x5D33 A = 13
+C 0x5D34 WRTPSG
+C 0x5D3A era 1?
+C 0x5D3B no: nada
+C 0x5D3C 0xE07B = 0
+C 0x5D40 0xE07C = 1
+C 0x5D43 0xE07D = 1
+C 0x5D49 0xE07E = 0x5F4D
+C 0x5D4C hecho
+C 0x5D50 era 1?
+C 0x5D51 no
+C 0x5D56 0xE08C = 0
+C 0x5D58 0xE08D = 2
+C 0x5D5E 0xE091 = 0xC9
+C 0x5D61 hecho
+C 0x5D65 0xE08F...
+C 0x5D66 ...= 1: nada
+C 0x5D6A cuadro impar...
+C 0x5D6B ...sin cambiar la frecuencia
+C 0x5D71 -0x191
+C 0x5D75 por debajo de 0x191: nada
+C 0x5D7A el escalon + 1
+C 0x5D82 pasa de 0x27D: ya no sube
+C 0x5D84 + 4
+C 0x5D88 se guarda
+C 0x5D92 0x191
+C 0x5D95 a escribir
+C 0x5D9C par
+C 0x5D9E el doble...
+C 0x5D9F ...menos 0x191
+C 0x5DA6 ...con el bit bajo
+C 0x5DA8 R0/R1
+C 0x5DAD R8
+C 0x5DB0 hecho
+C 0x5DB4 nada
+C 0x5DB5 nada
+C 0x5DB6 7 o mas: un jefe
+C 0x5DB8 A = 0, sin tocar las banderas...
+C 0x5DBA ...0xE080 se gasta
+C 0x5DBD el jefe
+C 0x5DC3 si
+C 0x5DC4 nada
+C 0x5DC7 0xE082 = 1
+C 0x5DCA 0xE07D = 1
+C 0x5DCD la melodia 0x5FA2
+C 0x5DD0 a 0xE07E
+C 0x5DD3 hecho
+C 0x5DD8 0xE081 = 1
+C 0x5DDD 0xE07D = 1
+C 0x5DE0 la melodia 0x5FC4
+C 0x5DE3 a 0xE07E
+C 0x5DE6 hecho
+C 0x5DE7 la de empezar...
+C 0x5DEA ...una
+C 0x5DED la corta...
+C 0x5DF0 ...otra
+C 0x5DF3 la del jefe (cae a 0x5DF6)
+C 0x5DF6 su bandera
+C 0x5DF8 no suena: nada
+C 0x5DF9 DE = la bandera
+C 0x5E02 R0/R1
+C 0x5E08 un cuadro menos
+C 0x5E09 aun no: se guarda
+C 0x5E14 la siguiente
+C 0x5E15 se guarda
+C 0x5E19 x 2...
+C 0x5E1A ...los 5 bits bajos
+C 0x5E1C la tabla de notas
+C 0x5E25 la frecuencia
+C 0x5E30 los bits 5-7...
+C 0x5E32 ...a 0-7
+C 0x5E35 la tabla de duraciones
+C 0x5E3E la duracion
+C 0x5E3F la cuenta
+C 0x5E42 hecho
+C 0x5E45 hecho
+C 0x5E91 empieza?
+C 0x5E93 no
+C 0x5E95 se gasta
+C 0x5E98 128 cuadros
+C 0x5E9A hecho
+C 0x5E9B la cuenta
+C 0x5E9E 0: nada
+C 0x5E9F un cuadro menos
+C 0x5EA1 sin tono...
+C 0x5EA4 ...el bit 2 de la cuenta...
+C 0x5EA6 ...a 0: callado
+C 0x5EA8 a 1: 0x9F
+C 0x5EAB R4/R5
+C 0x5EB0 R10 = 12
+C 0x5EB3 hecho
+C 0x5EB7 empieza?
+C 0x5EB9 no
+C 0x5EBB se gasta
+C 0x5EBE 9 cuadros
+C 0x5EC0 hecho
+C 0x5EC2 la cuenta
+C 0x5EC4 0: nada
+C 0x5EC5 un cuadro menos
+C 0x5EC7 x 2
+C 0x5EC8 la tabla
+C 0x5ED1 la frecuencia
+C 0x5ED4 R2/R3
+C 0x5EDA R9 = 12
+C 0x5EDD hecho
+C 0x5EF3 empieza?
+C 0x5EF5 no: sigue
+C 0x5EF8 6 cuadros fuertes
+C 0x5EFC 2 pasos
+C 0x5F00 R9, el volumen de B
+C 0x5F05 R6
+C 0x5F0B R2/R3
+C 0x5F0F R9 = E
+C 0x5F10 R10
+C 0x5F12 sonando la nave extra?
+C 0x5F15 si
+C 0x5F17 R10 = E
+C 0x5F1B R4/R5
+C 0x5F1E R7
+C 0x5F20 R7
+C 0x5F23 hecho
+C 0x5F25 los cuadros fuertes
+C 0x5F27 acabados
+C 0x5F29 uno menos
+C 0x5F2A aun quedan: volumen 15
+C 0x5F2E volumen 0
+C 0x5F31 la cuenta de la envolvente
+C 0x5F33 acabada: nada
+C 0x5F34 10?
+C 0x5F36 si: se acaba
+C 0x5F38 uno menos
+C 0x5F39 no ha llegado a 0
+C 0x5F3D R12
+C 0x5F42 R13: bajada
+C 0x5F49 a escribir
+C 0x5F4C hecho
+C 0x51F5 el hueco libre o quieto: nada
+C 0x53D1 por debajo de 0: +24
+C 0x541D tope 0x3C

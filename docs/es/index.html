@@ -1,0 +1,98 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galaxian - desensamblado comentado</title>
+<style>
+:root{--tinta:#cfd0d4;--suave:#83868f;--fondo:#000;--panel:#0c0e13;--linea:#23262e;
+  --rojo:#ff897d;--cyan:#65dbef;--verde:#3eb849;--oro:#ded087}
+@media (prefers-color-scheme:light){:root{--tinta:#191a1e;--suave:#5a5d66;--fondo:#e9e7e1;
+  --panel:#f7f6f2;--linea:#d0cdc5;--rojo:#b23f34;--cyan:#1c6b7c;--verde:#2b7734;--oro:#8a7420}}
+:root[data-theme="dark"]{--tinta:#cfd0d4;--suave:#83868f;--fondo:#000;--panel:#0c0e13;
+  --linea:#23262e;--rojo:#ff897d;--cyan:#65dbef;--verde:#3eb849;--oro:#ded087}
+:root[data-theme="light"]{--tinta:#191a1e;--suave:#5a5d66;--fondo:#e9e7e1;--panel:#f7f6f2;
+  --linea:#d0cdc5;--rojo:#b23f34;--cyan:#1c6b7c;--verde:#2b7734;--oro:#8a7420}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);padding:0 1.25rem 6rem;
+  font:15px/1.7 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.w{max-width:1120px;margin:0 auto}
+.n{max-width:68ch}
+h1,h2,h3,h4{font-weight:400;text-wrap:balance}
+a{color:var(--cyan)}
+img{image-rendering:pixelated;max-width:100%;height:auto;display:block}
+header.top{display:flex;flex-direction:column;align-items:center;gap:1.5rem;
+  padding:4rem 0 2rem;text-align:center}
+header.top img{width:min(100%,642px)}
+.claim{max-width:60ch;color:var(--suave);font-size:1.05rem}
+.claim b{color:var(--tinta);font-weight:400}
+.ficha{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.5rem;width:100%;
+  font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);
+  border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);padding:.85rem 0}
+.ficha b{color:var(--rojo);font-weight:400}
+nav{display:flex;flex-wrap:wrap;gap:1.25rem;justify-content:center;padding:1.25rem 0;
+  font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+nav a{color:var(--suave);text-decoration:none;border-bottom:1px solid transparent}
+nav a:hover,nav a:focus{color:var(--tinta);border-bottom-color:var(--rojo)}
+nav.docs{border-top:1px solid var(--linea);border-bottom:1px solid var(--linea);
+  margin-bottom:1rem}
+section{margin-top:4.5rem;scroll-margin-top:1rem}
+section>h2{font-size:1rem;letter-spacing:.1em;text-transform:uppercase;
+  border-left:3px solid var(--rojo);padding-left:.9rem;margin:0 0 1.5rem}
+.cifras{display:grid;gap:1px;background:var(--linea);border:1px solid var(--linea);
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.cifra{background:var(--panel);padding:1.1rem}
+.cifra b{display:block;font-size:1.7rem;color:var(--oro);font-weight:400;
+  font-variant-numeric:tabular-nums;line-height:1.2}
+.cifra span{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--suave)}
+.hall{border-top:1px solid var(--linea);padding-top:1.75rem;margin-top:2.5rem}
+.hall:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.hall h3{margin:0 0 .75rem;font-size:1.15rem;color:var(--rojo)}
+.hall h4{color:var(--oro);margin:1.5rem 0 .5rem;font-size:.95rem}
+.hall p{margin:0 0 1rem}
+pre.asm{background:var(--panel);border-left:2px solid var(--verde);margin:1.25rem 0;
+  padding:1rem 1.1rem;overflow-x:auto;font-size:13px;line-height:1.6;color:var(--tinta)}
+.par{display:grid;gap:1.25rem;grid-template-columns:1fr}
+@media(min-width:820px){.par{grid-template-columns:1fr 1fr}}
+.par figure{margin:0}
+table{border-collapse:collapse;width:100%;margin:1.25rem 0;font-size:13px;display:block;
+  overflow-x:auto}
+th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid var(--linea)}
+th{color:var(--suave);font-weight:400;font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+td.num{font-variant-numeric:tabular-nums;color:var(--oro)}
+.nivel{margin-top:2rem}
+.nivel h3{margin:0 0 .9rem;font-size:.95rem;letter-spacing:.06em;text-transform:uppercase}
+.nivel em{color:var(--cyan);font-style:normal}
+.sep{color:var(--suave);margin:0 .6rem}
+.rejilla{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.rejilla figure{margin:0;background:var(--panel);box-shadow:0 0 0 1px var(--linea)}
+.rejilla figcaption{display:flex;justify-content:space-between;padding:.45rem .65rem;
+  font-size:11px;color:var(--suave);border-top:1px solid var(--linea)}
+.dir{font-variant-numeric:tabular-nums;color:var(--verde)}
+footer{margin-top:5rem;padding-top:1.5rem;border-top:1px solid var(--linea);
+  color:var(--suave);font-size:12px}
+
+/* Aviso de trabajo en curso: tiene que verse antes que las cifras, porque un
+   100% mal leido hace mas dano que no ponerlo. */
+.aviso{background:#3a2a10;border-left:3px solid var(--oro);margin:1.5rem auto;
+  padding:1rem 1.2rem;max-width:900px;border-radius:4px}
+.aviso p{margin:0;color:var(--tinta);font-size:15px;line-height:1.65}
+.galeria{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:1.5rem;margin:1.5rem 0}
+.galeria figure{margin:0}
+.galeria img{width:100%;height:auto;image-rendering:pixelated;
+  border:1px solid var(--linea);border-radius:3px}
+.galeria figcaption{color:var(--suave);font-size:13px;margin-top:.5rem}
+audio{display:block;width:100%;max-width:640px;margin:.75rem 0 1.5rem}
+</style>
+<header class="top">
+  <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAGACAMAAADs/iqNAAADAFBMVEUAAAAAAAAhyEJe3HhUVe19dvzUUk1C6/X8VVT/eXjUwVTmzoAhsDvJW7rMzMz///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACUjobsAAAKB0lEQVR4nO2d0XLktg4Fd5OH+CFV8/9/u5V4Z0ckARKQRIkzp/vFlgiCR1CXPanrm/z4CdL8uDsA3AsCiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4lwiwNdvvDtfX9vrr6/y2rozO2353ej893q+EgQw05bfIcAhtg9u3anve3VX0Z7fz/Buz1eCAG5eBDiJ+vH86zUGtFeA8fUaz1eCAA0IcDpff3he1avb77Z19cema9PaArSr7/V8JQjQSYsAJ1MOoLxbrnvDvy5lfW4kw3s8XwkCOCnrcxFgN+1Ay6/2j8jtiNYW4N2erwQBAnn7Gd7t+Upu+BC4vWOtb7/WH5KuGJT9Qnvnv9fzlSCAmbb8DgHgY0EAcRYV4PE//vVKPDaU9+oa//o+EOAwCHA636N5jai+Xos21yj/Ss+DAIdBgJPZDuq/7+rr1ah/BYzyr/U8CHAYBDiZtQfWI/bC13oeBDgRBDiFtQfWAwFOYe2B9UCAk3h9nLKv16J9oaP8Kz0PAhwGASbweJQ/HuvrtXj8obxTV/jX94EAJ4AA8LYggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4QwH+DpLdH63f+2CzzvXqVptPtA4Bkud6davNJ1qHAMlzvbrV5hOtQ4DkuV7davOJ1iFA8lyvbrX5ROsQIHmuV7fafKJ1CJA816tbbT7ROgRInuvVrTafaJ0rQLRBdv+o7yrnjvYfzT8rZzYHAjjro/1H88/Kmc2BAM76aP/R/LNyZnMggLM+2n80/6yc2RwI4KyP9h/NPytnNgcCOOuj/Ufzz8qZzYEAzvpo/9H8s3JmcyCAsz7afzT/rJzZHI0Af1V4Gz2i+726vecfPddb9zirf7ZPNFf0HAQYrHuc1T/bJ5oreg4CDNY9zuqf7RPNFT0HAQbrHmf1z/aJ5oqegwCDdY+z+mf7RHNFz0GAwbrHWf2zfaK5oucgwGDd46z+2T7RXNFzEGCw7nFW/2yfaK7oOWkBzjr46P5s7qN10TzZ+WX7eLlGeOcgQLAumic7v2wfL9cI7xwECNZF82Tnl+3j5RrhnYMAwbponuz8sn28XCO8cxAgWBfNk51fto+Xa4R3DgIE66J5svPL9vFyjfDOQYBgXTRPdn7ZPl6uEd45CBCsi+bJzi/bx8s1wjunEeDfCm+jV1ffj5I9f5Qne262T3Yus+ezNy8C7OyTncvs+ezNiwA7+2TnMns+e/MiwM4+2bnMns/evAiws092LrPnszcvAuzsk53L7PnszYsAO/tk5zJ7PnvzIsDOPtm5zJ7P3rzu/zEk+yDRfWftz+bNnptdj+aYPZ9ozicI4NzPrkdzzJ5PNOcTBHDuZ9ejOWbPJ5rzCQI497Pr0Ryz5xPN+QQBnPvZ9WiO2fOJ5nyCAM797Ho0x+z5RHM+QQDnfnY9mmP2fKI5nyCAcz+7Hs0xez7RnE+G/6JIr+HegNkHvOvcs3OvkrMGAS7KvUrOGgS4KPcqOWsQ4KLcq+SsQYCLcq+SswYBLsq9Ss4aBLgo9yo5axDgotyr5KzhPxwpDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgLCPDPhuf1a2VbUd7dfmd3tPu/7mV2lLV2vvoJvHwrgQDBHWWtnQ8BdlEP1Lv2BbH79YXy749e3DgHAqRAgDt5IwG8er/fvv4xAbY1CHAIBLiTNxBg+yGrvPIG3Nb3+tsCjLv36nv71wIBEOBu6tfZCrCtHP8KsOp7AtkCRPL26t/j9SMAAtwd4MiHNnvIfr29vu8fA7cKIMAhEOBOFhSg/SHb/gj3dvbr613tCfX+nmDlCXU9AoRBgDtZQAC4EwQQBwHEQQBxEEAcBBAHAcRBAHEQQBwEEAcBxEEAcRBAHAQQBwHEQQBxEEAcBBAHAcRBAHEQQBwEEAcBxEEAcRBAHAQQBwHEQQBxEEAcBBAHAcRBAHEQQBwEEOcNBfiqsO/btZnq/mmfAgIgwLvhvVTrbltr3/f7IsByIMCZvKkA3tXr3uv19b5G+37iq/8GAUJ9EWAhvFfj/QDvfY309eo/AwQY9vXqP4OPEaB+/QgQAwEGfa2rT+KjBNjeQ4AYCDDoa119Eh8lQO5XgFXb3rXO/CQQAAHeDe/VZASI/49B1pmfBAIgACiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCDOKQI8fjOqqeu/7zwK2vVsPzuP36/c11b76/WVl9fO8twRedp5IAACHGX7Ivwaf6Dba2v9aL9XvS9AeXLZp3xRfp2f17rf7rpHAQRAgGPUI/Hrej9Syx5jAXr9ti+qvu912lbY/eqqfhIva2Ye14AACHCM75Fsr7y69gdyfa+3nulX7m3FajvZLxgBAiAAAqQFaO/Zjx4VoLxXS1C/QG+XV//qigAGCIAAP3MfAq07/RHl+nldR6+nfOGvlfYFlV/PEmA0jzkgAAIcZfwLoPyRWn9Ie95p6/0T+/3KVfsM635UgPpE+zw/r90rIuv5IAACHGf0wmBdEEAc/iBEHAQQBwHEQQBxEEAcBBAHAcRBAHEQQBwEEAcBxEEAcRBAHAQQBwHEQQBxLhLA+3Mo+9raa/8JlvVnVe2fcI3+hCx7nvXnXeX5dXUvT33atSDAjvMQIIn3Ysr1/u66zvt+XN++mNF5dn/veer7+X5XggCB8xDgEOPRHxPA7xarz+Zt958jwD0KIEA6LwIkOUuAx6P/Qp/rjwLrjHa1f15d37+28/j9EAABPl8A75FfFZH99p76O3ug1hn2uX15rP3lur2/Fqb/JNeBAIHzEOAQ7QPmBah/AdgvNybAaODteaMXZq1bCtjP603lGhAgcB4CHMIe2BPr2t7fq99ejwQ48iFw9KFwe3790ssTyno/zWwQYMd5CAAfAwKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiIMA4iCAOAggDgKIgwDiIIA4CCAOAoiDAOIggDgIIA4CiPMLgPiTJKGDYVsAAAAASUVORK5CYII=" alt="Galaxian">
+  <p class="claim">Hasta cuarenta y ocho enemigos en formaci&oacute;n que bajan dando la vuelta, y un jefe que se lleva a dos escoltas. El cartucho entero, 8 KB, desmontado y comentado: una formaci&oacute;n que no son sprites, seis dibujos girados que dan veinticuatro posturas, un picado que es un muelle y el jefe que vale 800 si cazas antes a su escolta. Todas las im&aacute;genes y los sonidos salen de leer la ROM o de ejecutarla.</p>
+  <p class="ficha">Namcot - <b>(c) 1984</b> (recreativa de Namco, 1979) - Cartucho de <b>8 KB</b> - <b>MSX</b> - Volcado <b>e2abb08a...</b></p>
+</header>
+<p class="ficha" style="border:1px solid var(--oro);padding:.8em 1em;margin:1.5em 0">
+<b>Aqu&iacute; no hay capturas.</b> Cada imagen sale de <b>leer la ROM</b> o de <b>ejecutarla</b> en un Z80 escrito en Python; los gr&aacute;ficos, los puntos y las melod&iacute;as le&iacute;dos de la ROM, cotejados con el cartucho en marcha.</p>
+<nav><a href="LA-PARTIDA.html">La partida</a><a href="LOS-ENEMIGOS.html">Los enemigos</a><a href="LOS-DIBUJOS.html">Los dibujos</a><a href="LOS-TEXTOS.html">Los textos</a><a href="EL-SONIDO.html">El sonido</a><span style="opacity:.35">|</span><a href="CURIOSIDADES.html">Curiosidades</a><a href="SECRETOS-Y-FALLOS.html">Secretos y fallos</a><span style="opacity:.35">|</span><a href="POR-DENTRO.html">Por dentro</a><a href="../" style="margin-left:auto;color:var(--oro)">In English</a></nav>
+<section id="numbers">
+  <h2>El cartucho en cifras</h2>
+  <div class="cifras"><div class="cifra"><b>100 %</b><span>del binario explicado</span></div><div class="cifra"><b>259</b><span>rutinas y etiquetas</span></div><div class="cifra"><b>66,4 %</b><span>del listado comentado</span></div><div class="cifra"><b>5.393</b><span>bytes de código</span></div><div class="cifra"><b>2.799</b><span>bytes de datos</span></div><div class="cifra"><b>0</b><span>bytes sin identificar</span></div></div>
+</section>
+<section id="pages"><h2>Lo que hay dentro</h2><div class="hall"><h3>El juego</h3><ul><li><a href="LA-PARTIDA.html">La partida</a>: los mandos, una partida jugada en nuestro emulador, las oleadas, los puntos y la nave de m&aacute;s.</li><li><a href="LOS-ENEMIGOS.html">Los enemigos</a>: la formaci&oacute;n, qui&eacute;n sale y cu&aacute;ndo, el picado, las balas y el jefe con su escolta.</li><li><a href="LOS-DIBUJOS.html">Los dibujos</a>: las veinticuatro posturas de cada enemigo, la nave, las explosiones y los caracteres.</li><li><a href="LOS-TEXTOS.html">Los textos</a>: todos los textos de la ROM y las letras grandes del t&iacute;tulo.</li><li><a href="EL-SONIDO.html">El sonido</a>: los ocho sonidos, en MP3, y c&oacute;mo los toca una sola rutina.</li></ul></div><div class="hall"><h3>Curiosidades</h3><ul><li><a href="CURIOSIDADES.html">Curiosidades</a>: estrellas que son cuatro caracteres, naves de reserva que son un sprite, un byte que resta puntos.</li><li><a href="SECRETOS-Y-FALLOS.html">Secretos y fallos</a>: una comprobaci&oacute;n que nunca se cumple, trabajo que se tira, una escritura al PSG que no hace falta.</li></ul></div><div class="hall"><h3>Por dentro</h3><ul><li><a href="POR-DENTRO.html">Por dentro</a>: rehacer la ROM, el bucle del cuadro, la RAM y las herramientas.</li></ul></div></section>
+<footer><p>Esto es trabajo de documentación y preservación: el código y los gráficos siguen siendo de sus autores y de Namcot, y la imagen del cartucho no se distribuye.</p></footer>

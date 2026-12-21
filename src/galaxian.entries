@@ -1,0 +1,20 @@
+# Puntos de entrada que el trazado NO puede deducir solo.
+
+# El arranque: la cabecera da INIT en 0x4010.
+0x4010   # INIT
+
+# La interrupcion: el arranque pone "jp 0x4044" en H.KEYI (0x401A-0x4024).
+0x4044   # interrupcion
+
+# El bucle del juego: el estado es una direccion en 0xE000; la interrupcion acaba en `jp (hl)` (0x40A6) con
+# ella. El arranque pone 0x40EE (0x4032); el codigo cede el cuadro con `call 0x40A7`, que guarda la vuelta en
+# 0xE000 (pop hl / ld (0xE000),hl) y cierra el cuadro: en el siguiente se sigue detras del call.
+0x40EE   # el primer estado (0x4032)
+0x40A7   # ceder: pop hl / ld (0xE000),hl
+
+# 0x48DD: (0xE045) de 0 a 5 elige una de las 6 rutinas de 0x48FC (`jp (hl)` en 0x48FB).
+!tabla 0x48FC 6   # 0x48E6: cp 6
+
+# 0x519A: cada objeto (bloques de 0x20 desde 0xE240) salta por su estado (byte 0, and 0x1E) a una rutina de
+# la tabla 0x51D5; 0x51D3 lo hace con `push de / ret`.
+!tabla 0x51D5 16   # 0x51AD: and 0x1E = 16 entradas; el primer destino 0x51F5 va justo detras
